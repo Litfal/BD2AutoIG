@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .jsonutil import read_json, write_json
-from .paths import AVATARS_DIR, COLLECTION_PATH, COSTUMES_PATH, DATA_DIR
+from .paths import AVATARS_DIR, BD2DB_MAP_PATH, COLLECTION_PATH, COSTUMES_PATH, DATA_DIR
 
 ELEMENTS = ("water", "fire", "wind", "light", "dark")
 ELEMENT_LABELS = {
@@ -257,3 +257,102 @@ def set_owned(progress: dict[str, int], costume: Costume, plus: int | None) -> d
     costume.plus = plus
     save_progress(updated)
     return updated
+
+
+@dataclass
+class Bd2dbImportResult:
+    """BD2DBExporter 服裝匯入結果摘要。"""
+
+    total_in_file: int
+    matched: int
+    newly_owned: int
+    updated: int
+    unchanged: int
+    unmapped_ids: list[str]
+    not_in_catalog: list[str]
+
+
+def load_bd2db_id_map(path: Path | None = None) -> dict[str, dict[str, str]]:
+    """載入遊戲服裝 ID 與 BD2AutoIG key 的對照表。"""
+    raw = read_json(path or BD2DB_MAP_PATH, default={})
+    rows = raw.get("costumes", {}) if isinstance(raw, dict) else {}
+    if not isinstance(rows, dict):
+        return {}
+    return {str(k): v for k, v in rows.items() if isinstance(v, dict) and v.get("key")}
+
+
+def import_bd2db_costumes(
+    export_path: Path,
+    *,
+    map_path: Path | None = None,
+    collection_path: Path | None = None,
+) -> Bd2dbImportResult:
+    """從 BD2DBExporter 匯出的 bd2db-costumes_*.json 同步突破等級到 collection.json。"""
+    raw = read_json(export_path, default=None)
+    if not isinstance(raw, dict):
+        raise ValueError("無法讀取 JSON 檔案，請確認格式是否正確。")
+    schema = raw.get("schema")
+    kind = raw.get("kind")
+    if (schema and schema != "bd2db-player-data") or (kind and kind != "costumes"):
+        raise ValueError("這不是 BD2DBExporter 匯出的服裝檔案（需要 kind=costumes）。")
+    rows = raw.get("costumes")
+    if not isinstance(rows, list):
+        raise ValueError("檔案中缺少 costumes 清單。")
+
+    id_map = load_bd2db_id_map(map_path)
+    if not id_map:
+        raise ValueError("找不到對照表 data/bd2db_id_map.json。")
+
+    catalog_keys = {item.key for item in scan_catalog()}
+    progress = load_progress(collection_path)
+
+    matched = 0
+    newly_owned = 0
+    updated = 0
+    unchanged = 0
+    unmapped_ids: list[str] = []
+    not_in_catalog: list[str] = []
+
+    for row in rows:
+        if not isinstance(row, dict) or "id" not in row or "level" not in row:
+            continue
+        try:
+            gid = str(int(row["id"]))
+            level = max(0, min(5, int(row["level"])))
+        except (TypeError, ValueError):
+            continue
+
+        mapped = id_map.get(gid)
+        if mapped is None:
+            unmapped_ids.append(gid)
+            continue
+
+        key = str(mapped["key"])
+        if key not in catalog_keys:
+            label = f"{mapped.get('character_zh', '')} {mapped.get('costume_zh', '')}".strip()
+            not_in_catalog.append(f"{label} ({key}, id={gid})" if label else f"{key} (id={gid})")
+            continue
+
+        matched += 1
+        prev = progress.get(key)
+        if prev is None:
+            newly_owned += 1
+            updated += 1
+        elif prev != level:
+            updated += 1
+        else:
+            unchanged += 1
+        progress[key] = level
+
+    if updated > 0:
+        save_progress(progress, collection_path)
+
+    return Bd2dbImportResult(
+        total_in_file=len(rows),
+        matched=matched,
+        newly_owned=newly_owned,
+        updated=updated,
+        unchanged=unchanged,
+        unmapped_ids=unmapped_ids,
+        not_in_catalog=not_in_catalog,
+    )
