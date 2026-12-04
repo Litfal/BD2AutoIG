@@ -37,6 +37,7 @@ PLUS_DIR = DATA_DIR / "plus"
 ELEMENTS_DIR = DATA_DIR / "elements"
 SAMPLES_DIR = DATA_DIR / "samples"
 COLLECTION_PATH = DATA_DIR / "collection.json"
+BD2DB_MAP_PATH = DATA_DIR / "bd2db_id_map.json"
 WANTED_PATH = DATA_DIR / "wanted.json"
 STATS_PATH = DATA_DIR / "gacha_stats.json"
 COSTUMES_PATH = DATA_DIR / "costumes.json"
@@ -47,6 +48,7 @@ _SEEDED_DIRS = ("avatars", "plus", "elements", "samples/raw")
 _SEEDED_FILES = (
     "logo.png",
     "costumes.json",
+    "bd2db_id_map.json",
     "calibration.json",
     "samples/labels.json",
     "samples/index.json",

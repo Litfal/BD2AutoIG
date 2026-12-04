@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -24,10 +27,12 @@ from .collection import (
     SOURCE_NORMAL,
     SOURCE_SPECIAL,
     Costume,
+    import_bd2db_costumes,
     load_collection,
     load_progress,
     set_owned,
 )
+from .dialogs import show_alert
 from .icon_image import costume_pixmap
 
 PLUS_CHOICES = (("X", None),) + tuple((f"+{n}", n) for n in range(6))
@@ -405,6 +410,11 @@ class CollectionPage(QWidget):
         self.element_buttons["all"].setChecked(True)
         element_line.addWidget(element_group)
         element_line.addStretch()
+        import_btn = self._chip("导入 BD2DB")
+        import_btn.setCheckable(False)
+        import_btn.setAutoExclusive(False)
+        import_btn.clicked.connect(self._import_bd2db)
+        element_line.addWidget(import_btn)
         refresh_btn = self._chip("刷新")
         refresh_btn.setCheckable(False)
         refresh_btn.setAutoExclusive(False)
@@ -501,6 +511,36 @@ class CollectionPage(QWidget):
     def reload(self) -> None:
         self.costumes = load_collection()
         self._rebuild_cards()
+
+    def _import_bd2db(self) -> None:
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "选择 BD2DBExporter 服装文件 (bd2db-costumes_*.json)",
+            "",
+            "JSON 文件 (*.json)",
+        )
+        if not file_path:
+            return
+        try:
+            result = import_bd2db_costumes(Path(file_path))
+        except Exception as exc:
+            show_alert(self, "导入失败", str(exc))
+            return
+
+        self.reload()
+        lines = [
+            f"文件内共 {result.total_in_file} 件服装，成功匹配 {result.matched} 件。",
+            f"新增持有：{result.newly_owned} 件｜变更：{result.updated} 件｜未变化：{result.unchanged} 件",
+        ]
+        if result.not_in_catalog:
+            preview = "、".join(result.not_in_catalog[:6])
+            more = f" 等 {len(result.not_in_catalog)} 件" if len(result.not_in_catalog) > 6 else ""
+            lines.append(f"\n图鉴尚未收录（已跳过）：\n{preview}{more}")
+        if result.unmapped_ids:
+            preview = ", ".join(result.unmapped_ids[:8])
+            more = f" 等 {len(result.unmapped_ids)} 个" if len(result.unmapped_ids) > 8 else ""
+            lines.append(f"\n未知服装 ID（需更新对照表）：\n{preview}{more}")
+        show_alert(self, "导入完成", "\n".join(lines))
 
     def _set_element(self, value: str) -> None:
         self.element_filter = value

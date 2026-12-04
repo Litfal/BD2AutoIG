@@ -1,0 +1,956 @@
+{
+  "source": "bd2db.souseha.com",
+  "count": 190,
+  "costumes": {
+    "101": {
+      "key": "fire:Lathel_1",
+      "character_zh": "拉德爾",
+      "costume_zh": "草藥獵人"
+    },
+    "102": {
+      "key": "fire:Lathel_2",
+      "character_zh": "拉德爾",
+      "costume_zh": "孤獨的生存者"
+    },
+    "103": {
+      "key": "fire:Lathel_3",
+      "character_zh": "拉德爾",
+      "costume_zh": "霍爾蒙克斯"
+    },
+    "104": {
+      "key": "fire:Lathel_4",
+      "character_zh": "拉德爾",
+      "costume_zh": "暗黑騎士"
+    },
+    "105": {
+      "key": "fire:Lathel_5",
+      "character_zh": "拉德爾",
+      "costume_zh": "復仇的誓約"
+    },
+    "106": {
+      "key": "fire:Lathel_6",
+      "character_zh": "拉德爾",
+      "costume_zh": "泳池派對"
+    },
+    "201": {
+      "key": "light:Justia_2",
+      "character_zh": "悠絲緹亞",
+      "costume_zh": "血騎士"
+    },
+    "202": {
+      "key": "light:Justia_1",
+      "character_zh": "悠絲緹亞",
+      "costume_zh": "皎潔死神"
+    },
+    "203": {
+      "key": "light:Justia_3",
+      "character_zh": "悠絲緹亞",
+      "costume_zh": "血之貪食者"
+    },
+    "204": {
+      "key": "light:Justia_4",
+      "character_zh": "悠絲緹亞",
+      "costume_zh": "劍道社"
+    },
+    "206": {
+      "key": "light:Justia_5",
+      "character_zh": "悠絲緹亞",
+      "costume_zh": "泳池派對"
+    },
+    "301": {
+      "key": "water:Scheherazade_1",
+      "character_zh": "莎赫拉查德",
+      "costume_zh": "蒼藍魔女"
+    },
+    "303": {
+      "key": "water:Scheherazade_2",
+      "character_zh": "莎赫拉查德",
+      "costume_zh": "魔法學校教授"
+    },
+    "304": {
+      "key": "water:Scheherazade_3",
+      "character_zh": "莎赫拉查德",
+      "costume_zh": "代號S"
+    },
+    "306": {
+      "key": "water:Scheherazade_4",
+      "character_zh": "莎赫拉查德",
+      "costume_zh": "泳池派對"
+    },
+    "401": {
+      "key": "wind:Gray_1",
+      "character_zh": "格雷",
+      "costume_zh": "迷霧神射手"
+    },
+    "402": {
+      "key": "wind:Gray_2",
+      "character_zh": "格雷",
+      "costume_zh": "B級老闆"
+    },
+    "403": {
+      "key": "wind:Gray_3",
+      "character_zh": "格雷",
+      "costume_zh": "先鋒大將"
+    },
+    "406": {
+      "key": "wind:Gray_4",
+      "character_zh": "格雷",
+      "costume_zh": "泳池派對"
+    },
+    "501": {
+      "key": "dark:Rou_1",
+      "character_zh": "魯",
+      "costume_zh": "白色貓咪"
+    },
+    "502": {
+      "key": "dark:Rou_2",
+      "character_zh": "魯",
+      "costume_zh": "小紅帽"
+    },
+    "504": {
+      "key": "dark:Rou_3",
+      "character_zh": "魯",
+      "costume_zh": "自然的腳爪"
+    },
+    "506": {
+      "key": "dark:Rou_4",
+      "character_zh": "魯",
+      "costume_zh": "流浪貓"
+    },
+    "601": {
+      "key": "wind:Olstein_1",
+      "character_zh": "奧爾施塔因",
+      "costume_zh": "魔獸學家"
+    },
+    "604": {
+      "key": "wind:Olstein_2",
+      "character_zh": "奧爾施塔因",
+      "costume_zh": "青雲道士"
+    },
+    "701": {
+      "key": "dark:Eclipse_1",
+      "character_zh": "伊柯利普斯",
+      "costume_zh": "空間魔女"
+    },
+    "706": {
+      "key": "dark:Eclipse_2",
+      "character_zh": "伊柯利普斯",
+      "costume_zh": "惡夢兔女郎"
+    },
+    "707": {
+      "key": "dark:Eclipse_3",
+      "character_zh": "伊柯利普斯",
+      "costume_zh": "海邊度假"
+    },
+    "708": {
+      "key": "dark:Eclipse_4",
+      "character_zh": "伊柯利普斯",
+      "costume_zh": "夢中的新娘"
+    },
+    "801": {
+      "key": "fire:Rubia_1",
+      "character_zh": "露比雅",
+      "costume_zh": "沙漠之刺"
+    },
+    "804": {
+      "key": "fire:Rubia_2",
+      "character_zh": "露比雅",
+      "costume_zh": "大海女帝"
+    },
+    "806": {
+      "key": "fire:Rubia_3",
+      "character_zh": "露比雅",
+      "costume_zh": "女僕代號C"
+    },
+    "807": {
+      "key": "fire:Rubia_4",
+      "character_zh": "露比雅",
+      "costume_zh": "女僕比基尼"
+    },
+    "901": {
+      "key": "water:Remnunt_1",
+      "character_zh": "雷南特",
+      "costume_zh": "戰鬥醫師"
+    },
+    "1001": {
+      "key": "water:Sylvia_1",
+      "character_zh": "席比雅",
+      "costume_zh": "沙漠之花"
+    },
+    "1002": {
+      "key": "water:Sylvia_2",
+      "character_zh": "席比雅",
+      "costume_zh": "劍后"
+    },
+    "1004": {
+      "key": "water:Sylvia_3",
+      "character_zh": "席比雅",
+      "costume_zh": "海軍上將"
+    },
+    "1006": {
+      "key": "water:Sylvia_4",
+      "character_zh": "席比雅",
+      "costume_zh": "比基尼特務"
+    },
+    "1101": {
+      "key": "water:Teresse_1",
+      "character_zh": "泰瑞絲",
+      "costume_zh": "破壞的天使"
+    },
+    "1106": {
+      "key": "water:Teresse_2",
+      "character_zh": "泰瑞絲",
+      "costume_zh": "保健社"
+    },
+    "1107": {
+      "key": "water:Teresse_3",
+      "character_zh": "泰瑞絲",
+      "costume_zh": "海邊天使"
+    },
+    "1201": {
+      "key": "fire:Liatris_1",
+      "character_zh": "莉亞特里斯",
+      "costume_zh": "羅戴夫之星"
+    },
+    "1206": {
+      "key": "fire:Liatris_2",
+      "character_zh": "莉亞特里斯",
+      "costume_zh": "霓虹跟蹤狂"
+    },
+    "1207": {
+      "key": "fire:Liatris_3",
+      "character_zh": "莉亞特里斯",
+      "costume_zh": "女僕代號R"
+    },
+    "1301": {
+      "key": "wind:Gynt_1",
+      "character_zh": "君特",
+      "costume_zh": "盧戈獵人"
+    },
+    "1401": {
+      "key": "wind:Fred_1",
+      "character_zh": "弗雷德",
+      "costume_zh": "盧戈守衛隊"
+    },
+    "1501": {
+      "key": "wind:Lisianne_1",
+      "character_zh": "莉西安",
+      "costume_zh": "流浪神職人員"
+    },
+    "1601": {
+      "key": "wind:Bernie_1",
+      "character_zh": "維爾尼",
+      "costume_zh": "義賊少女"
+    },
+    "2401": {
+      "key": "wind:Diana_1",
+      "character_zh": "黛安娜",
+      "costume_zh": "未知的探究者"
+    },
+    "2403": {
+      "key": "wind:Diana_3",
+      "character_zh": "黛安娜",
+      "costume_zh": "魔法革新者"
+    },
+    "2406": {
+      "key": "wind:Diana_2",
+      "character_zh": "黛安娜",
+      "costume_zh": "反烏托邦"
+    },
+    "3001": {
+      "key": "light:Layla_1",
+      "character_zh": "蕾拉",
+      "costume_zh": "創造的鐵砧"
+    },
+    "3101": {
+      "key": "dark:Elpis_1",
+      "character_zh": "厄爾比斯",
+      "costume_zh": "救贖之手"
+    },
+    "3201": {
+      "key": "fire:Loen_1",
+      "character_zh": "羅安",
+      "costume_zh": "最後希望"
+    },
+    "3202": {
+      "key": "fire:Loen_2",
+      "character_zh": "羅安",
+      "costume_zh": "田徑社社員"
+    },
+    "3203": {
+      "key": "fire:Loen_3",
+      "character_zh": "羅安",
+      "costume_zh": "名人兔女郎"
+    },
+    "3301": {
+      "key": "wind:Nebris_2",
+      "character_zh": "內布利斯",
+      "costume_zh": "迷宮的門衛"
+    },
+    "3302": {
+      "key": "wind:Nebris_1",
+      "character_zh": "內布利斯",
+      "costume_zh": "鬆散的救生員"
+    },
+    "3303": {
+      "key": "wind:Nebris_3",
+      "character_zh": "內布利斯",
+      "costume_zh": "新進員工"
+    },
+    "3401": {
+      "key": "water:Morpeah_1",
+      "character_zh": "墨菲亞",
+      "costume_zh": "海邊度假"
+    },
+    "3402": {
+      "key": "water:Morpeah_2",
+      "character_zh": "墨菲亞",
+      "costume_zh": "白日夢兔女郎"
+    },
+    "3403": {
+      "key": "water:Morpeah_3",
+      "character_zh": "墨菲亞",
+      "costume_zh": "使者"
+    },
+    "3501": {
+      "key": "light:SacredJustia_1",
+      "character_zh": "神聖悠絲緹亞",
+      "costume_zh": "找回的命運"
+    },
+    "3601": {
+      "key": "light:Olivier_2",
+      "character_zh": "奧利維爾",
+      "costume_zh": "忠實之翼"
+    },
+    "3602": {
+      "key": "light:Olivier_3",
+      "character_zh": "奧利維爾",
+      "costume_zh": "使者"
+    },
+    "3603": {
+      "key": "light:Olivier_1",
+      "character_zh": "奧利維爾",
+      "costume_zh": "墮落之翼"
+    },
+    "3604": {
+      "key": "light:Olivier_4",
+      "character_zh": "奧利維爾",
+      "costume_zh": "引退的傳奇"
+    },
+    "3701": {
+      "key": "dark:Blade_1",
+      "character_zh": "布萊德",
+      "costume_zh": "使者"
+    },
+    "3702": {
+      "key": "dark:Blade_3",
+      "character_zh": "布萊德",
+      "costume_zh": "溫泉劍客"
+    },
+    "3703": {
+      "key": "dark:Blade_2",
+      "character_zh": "布萊德",
+      "costume_zh": "小公主"
+    },
+    "3801": {
+      "key": "fire:Liberta_2",
+      "character_zh": "黎維塔",
+      "costume_zh": "暗黑聖女"
+    },
+    "3802": {
+      "key": "fire:Liberta_1",
+      "character_zh": "黎維塔",
+      "costume_zh": "溫泉管理者"
+    },
+    "3803": {
+      "key": "fire:Liberta_3",
+      "character_zh": "黎維塔",
+      "costume_zh": "奇蹟玫瑰"
+    },
+    "3901": {
+      "key": "dark:Sonya_1",
+      "character_zh": "索妮亞",
+      "costume_zh": "潛藏的夢"
+    },
+    "3902": {
+      "key": "dark:Sonya_2",
+      "character_zh": "索妮亞",
+      "costume_zh": "賣南瓜的少女"
+    },
+    "4001": {
+      "key": "water:Darian_1",
+      "character_zh": "達麗安",
+      "costume_zh": "啟示之夢"
+    },
+    "4002": {
+      "key": "water:Darian_2",
+      "character_zh": "達麗安",
+      "costume_zh": "苦甜兔女郎"
+    },
+    "4101": {
+      "key": "wind:Tyr_1",
+      "character_zh": "提爾",
+      "costume_zh": "星光守護者"
+    },
+    "4102": {
+      "key": "wind:Tyr_2",
+      "character_zh": "提爾",
+      "costume_zh": "軟萌兔女郎"
+    },
+    "4201": {
+      "key": "dark:Palette_1",
+      "character_zh": "帕萊特",
+      "costume_zh": "恐懼之夢"
+    },
+    "4202": {
+      "key": "dark:Palette_2",
+      "character_zh": "帕萊特",
+      "costume_zh": "奇蹟紫羅蘭"
+    },
+    "4301": {
+      "key": "wind:Nekyndalia_1",
+      "character_zh": "涅肯達莉亞",
+      "costume_zh": "致命之眼"
+    },
+    "4302": {
+      "key": "wind:Nekyndalia_2",
+      "character_zh": "涅肯達莉亞",
+      "costume_zh": "殘破木乃伊"
+    },
+    "20001": {
+      "key": "fire:Eris_1",
+      "character_zh": "艾莉絲",
+      "costume_zh": "受祝福的冒險家"
+    },
+    "20002": {
+      "key": "fire:Eris_2",
+      "character_zh": "艾莉絲",
+      "costume_zh": "只屬於你的貓咪"
+    },
+    "20101": {
+      "key": "water:Roxy_1",
+      "character_zh": "洛琪希",
+      "costume_zh": "受尊敬的師傅"
+    },
+    "20102": {
+      "key": "water:Roxy_2",
+      "character_zh": "洛琪希",
+      "costume_zh": "洩露的慾望"
+    },
+    "20201": {
+      "key": "wind:Yomi_1",
+      "character_zh": "詠",
+      "costume_zh": "溫和的破壞者"
+    },
+    "20301": {
+      "key": "wind:Yozakura_1",
+      "character_zh": "夜櫻",
+      "costume_zh": "信念之拳"
+    },
+    "20401": {
+      "key": "water:Yumi_1",
+      "character_zh": "雪泉",
+      "costume_zh": "雪花之舞"
+    },
+    "20501": {
+      "key": "wind:Hikage_1",
+      "character_zh": "日影",
+      "costume_zh": "和藹的無情"
+    },
+    "20601": {
+      "key": "fire:GoblinSlayer_1",
+      "character_zh": "哥布林殺手",
+      "costume_zh": "小鬼殺手"
+    },
+    "20701": {
+      "key": "light:Priestess_1",
+      "character_zh": "女神官",
+      "costume_zh": "地母神的祭司"
+    },
+    "20801": {
+      "key": "wind:HighElfArcher_1",
+      "character_zh": "妖精弓手",
+      "costume_zh": "星風之女"
+    },
+    "20901": {
+      "key": "light:SwordMaiden_1",
+      "character_zh": "劍之聖女",
+      "costume_zh": "至高神的大主教"
+    },
+    "21001": {
+      "key": "fire:Ikaruga_1",
+      "character_zh": "斑鳩",
+      "costume_zh": "清廉之焰"
+    },
+    "21101": {
+      "key": "light:KyoukaUzen_1",
+      "character_zh": "羽前京香",
+      "costume_zh": "無窮之鎖"
+    },
+    "21201": {
+      "key": "dark:TenkaIzumo_1",
+      "character_zh": "出雲天花",
+      "costume_zh": "天御鳥命"
+    },
+    "60101": {
+      "key": "fire:Wiggle_1",
+      "character_zh": "威格",
+      "costume_zh": "炸彈狂"
+    },
+    "60102": {
+      "key": "fire:Wiggle_2",
+      "character_zh": "威格",
+      "costume_zh": "帽T下的炸彈"
+    },
+    "60201": {
+      "key": "dark:Lucrezia_1",
+      "character_zh": "盧克雷齊亞",
+      "costume_zh": "誘惑的翅膀"
+    },
+    "60301": {
+      "key": "fire:Alec_1",
+      "character_zh": "艾瑞克",
+      "costume_zh": "毀滅之星"
+    },
+    "60302": {
+      "key": "fire:Alec_2",
+      "character_zh": "艾瑞克",
+      "costume_zh": "劍之毀滅者"
+    },
+    "60401": {
+      "key": "dark:Celia_1",
+      "character_zh": "西利亞",
+      "costume_zh": "詛咒之星"
+    },
+    "60402": {
+      "key": "dark:Celia_2",
+      "character_zh": "西利亞",
+      "costume_zh": "大魔女的後裔"
+    },
+    "60403": {
+      "key": "dark:Celia_3",
+      "character_zh": "西利亞",
+      "costume_zh": "化裝舞會兔女郎"
+    },
+    "60501": {
+      "key": "fire:Anastasia_1",
+      "character_zh": "安娜塔西亞",
+      "costume_zh": "和藹的女僕"
+    },
+    "60502": {
+      "key": "fire:Anastasia_2",
+      "character_zh": "安娜塔西亞",
+      "costume_zh": "火之塗鴉"
+    },
+    "60601": {
+      "key": "wind:Lecliss_1",
+      "character_zh": "萊克莉斯",
+      "costume_zh": "殺人娃娃"
+    },
+    "60602": {
+      "key": "wind:Lecliss_2",
+      "character_zh": "萊克莉斯",
+      "costume_zh": "安卓女王"
+    },
+    "60701": {
+      "key": "water:Rafina_1",
+      "character_zh": "拉菲娜",
+      "costume_zh": "鋼鐵引擎"
+    },
+    "60702": {
+      "key": "water:Rafina_2",
+      "character_zh": "拉菲娜",
+      "costume_zh": "代號A"
+    },
+    "60706": {
+      "key": "water:Rafina_3",
+      "character_zh": "拉菲娜",
+      "costume_zh": "遊戲社"
+    },
+    "60801": {
+      "key": "fire:Elise_1",
+      "character_zh": "愛麗潔",
+      "costume_zh": "可愛的小姐"
+    },
+    "60802": {
+      "key": "fire:Elise_2",
+      "character_zh": "愛麗潔",
+      "costume_zh": "代號O"
+    },
+    "60804": {
+      "key": "fire:Elise_3",
+      "character_zh": "愛麗潔",
+      "costume_zh": "天真的小姐"
+    },
+    "60901": {
+      "key": "dark:Seir_1",
+      "character_zh": "賽爾",
+      "costume_zh": "惡魔之女"
+    },
+    "60902": {
+      "key": "dark:Seir_2",
+      "character_zh": "賽爾",
+      "costume_zh": "B級偶像"
+    },
+    "60903": {
+      "key": "dark:Seir_3",
+      "character_zh": "賽爾",
+      "costume_zh": "新進員工"
+    },
+    "61001": {
+      "key": "light:Helena_1",
+      "character_zh": "海倫娜",
+      "costume_zh": "頂尖偶像"
+    },
+    "61002": {
+      "key": "light:Helena_2",
+      "character_zh": "海倫娜",
+      "costume_zh": "B級偶像"
+    },
+    "61003": {
+      "key": "light:Helena_3",
+      "character_zh": "海倫娜",
+      "costume_zh": "客棧暖陽"
+    },
+    "61101": {
+      "key": "dark:Eleaneer_1",
+      "character_zh": "艾尼爾",
+      "costume_zh": "貫穿的魔弓"
+    },
+    "61102": {
+      "key": "dark:Eleaneer_2",
+      "character_zh": "艾尼爾",
+      "costume_zh": "B級偶像"
+    },
+    "61103": {
+      "key": "dark:Eleaneer_3",
+      "character_zh": "艾尼爾",
+      "costume_zh": "酷魅兔女郎"
+    },
+    "61302": {
+      "key": "wind:Dalvi_1",
+      "character_zh": "達非",
+      "costume_zh": "明月"
+    },
+    "61305": {
+      "key": "wind:Dalvi_2",
+      "character_zh": "達非",
+      "costume_zh": "暑假"
+    },
+    "61306": {
+      "key": "wind:Dalvi_3",
+      "character_zh": "達非",
+      "costume_zh": "詭計戀人"
+    },
+    "61402": {
+      "key": "wind:Zenith_1",
+      "character_zh": "傑尼斯",
+      "costume_zh": "羅賓漢"
+    },
+    "61404": {
+      "key": "wind:Zenith_2",
+      "character_zh": "傑尼斯",
+      "costume_zh": "水上守護者"
+    },
+    "61901": {
+      "key": "dark:Samay_1",
+      "character_zh": "莎美",
+      "costume_zh": "溫柔的解放者"
+    },
+    "61902": {
+      "key": "dark:Samay_2",
+      "character_zh": "莎美",
+      "costume_zh": "和藹的學生"
+    },
+    "62001": {
+      "key": "fire:Andrew_1",
+      "character_zh": "安德魯",
+      "costume_zh": "忠誠耿直的管家"
+    },
+    "62002": {
+      "key": "fire:Andrew_2",
+      "character_zh": "安德魯",
+      "costume_zh": "專家"
+    },
+    "62101": {
+      "key": "dark:Kry_1",
+      "character_zh": "克萊",
+      "costume_zh": "解放的掠奪者"
+    },
+    "62102": {
+      "key": "dark:Kry_2",
+      "character_zh": "克萊",
+      "costume_zh": "粗暴的學生"
+    },
+    "62501": {
+      "key": "dark:Maria_1",
+      "character_zh": "瑪麗亞",
+      "costume_zh": "大魔法師"
+    },
+    "62601": {
+      "key": "light:Arines_1",
+      "character_zh": "阿里內斯",
+      "costume_zh": "活力的祭司"
+    },
+    "62701": {
+      "key": "light:Jayden_1",
+      "character_zh": "傑登",
+      "costume_zh": "美少女信奉者"
+    },
+    "62702": {
+      "key": "light:Jayden_2",
+      "character_zh": "傑登",
+      "costume_zh": "漫畫研究社"
+    },
+    "62801": {
+      "key": "light:Emma_1",
+      "character_zh": "艾瑪",
+      "costume_zh": "難伺候的問題學生"
+    },
+    "62802": {
+      "key": "light:Emma_2",
+      "character_zh": "艾瑪",
+      "costume_zh": "學校女王"
+    },
+    "63001": {
+      "key": "water:Ingrid_1",
+      "character_zh": "英格利得",
+      "costume_zh": "卡迪斯的子彈"
+    },
+    "63301": {
+      "key": "water:Cynthia_1",
+      "character_zh": "辛西亞",
+      "costume_zh": "酷寒中的熱氣"
+    },
+    "63401": {
+      "key": "wind:Julie_1",
+      "character_zh": "茱莉",
+      "costume_zh": "恢復師"
+    },
+    "64701": {
+      "key": "water:Carlson_1",
+      "character_zh": "卡森",
+      "costume_zh": "傭兵騎士"
+    },
+    "64801": {
+      "key": "water:Lydia_1",
+      "character_zh": "黎迪雅",
+      "costume_zh": "實習槍兵"
+    },
+    "64901": {
+      "key": "wind:Rigenette_1",
+      "character_zh": "莉茲內",
+      "costume_zh": "小獵人"
+    },
+    "65001": {
+      "key": "fire:Beatrice_1",
+      "character_zh": "比阿特麗絲",
+      "costume_zh": "部族的大戰士"
+    },
+    "65102": {
+      "key": "light:Yuri_1",
+      "character_zh": "尤里",
+      "costume_zh": "白雷"
+    },
+    "65103": {
+      "key": "light:Yuri_2",
+      "character_zh": "尤里",
+      "costume_zh": "回歸偶像"
+    },
+    "65802": {
+      "key": "dark:Nartas_1",
+      "character_zh": "納羅達斯",
+      "costume_zh": "無名道士"
+    },
+    "66401": {
+      "key": "light:Angelica_1",
+      "character_zh": "安潔莉卡",
+      "costume_zh": "墮落之星"
+    },
+    "66402": {
+      "key": "light:Angelica_2",
+      "character_zh": "安潔莉卡",
+      "costume_zh": "泳池派對"
+    },
+    "66403": {
+      "key": "light:Angelica_3",
+      "character_zh": "安潔莉卡",
+      "costume_zh": "霓虹救星"
+    },
+    "66801": {
+      "key": "light:Refithea_1",
+      "character_zh": "芮彼泰雅",
+      "costume_zh": "貪婪之星"
+    },
+    "66802": {
+      "key": "light:Refithea_2",
+      "character_zh": "芮彼泰雅",
+      "costume_zh": "純白的祝福"
+    },
+    "66803": {
+      "key": "light:Refithea_3",
+      "character_zh": "芮彼泰雅",
+      "costume_zh": "水上精靈"
+    },
+    "66902": {
+      "key": "water:Glacia_1",
+      "character_zh": "克蕾西亞",
+      "costume_zh": "愛麗絲"
+    },
+    "66906": {
+      "key": "water:Glacia_2",
+      "character_zh": "克蕾西亞",
+      "costume_zh": "糾察隊"
+    },
+    "66907": {
+      "key": "water:Glacia_3",
+      "character_zh": "克蕾西亞",
+      "costume_zh": "天守繼承者"
+    },
+    "67002": {
+      "key": "light:Ventana_1",
+      "character_zh": "班塔納",
+      "costume_zh": "白雪公主"
+    },
+    "67003": {
+      "key": "light:Ventana_2",
+      "character_zh": "班塔納",
+      "costume_zh": "回歸偶像"
+    },
+    "67004": {
+      "key": "light:Ventana_3",
+      "character_zh": "班塔納",
+      "costume_zh": "溫泉修行者"
+    },
+    "67101": {
+      "key": "light:Granhildr_1",
+      "character_zh": "葛蘭西特",
+      "costume_zh": "虛無之星"
+    },
+    "67102": {
+      "key": "light:Granhildr_2",
+      "character_zh": "葛蘭西特",
+      "costume_zh": "回歸偶像"
+    },
+    "67103": {
+      "key": "light:Granhildr_3",
+      "character_zh": "葛蘭西特",
+      "costume_zh": "惡作劇幽靈"
+    },
+    "67104": {
+      "key": "light:Granhildr_4",
+      "character_zh": "葛蘭西特",
+      "costume_zh": "戰地醫護兵"
+    },
+    "67201": {
+      "key": "wind:Venaka_1",
+      "character_zh": "貝那卡",
+      "costume_zh": "DJ"
+    },
+    "67202": {
+      "key": "wind:Venaka_2",
+      "character_zh": "貝那卡",
+      "costume_zh": "風之舞姬"
+    },
+    "67203": {
+      "key": "wind:Venaka_3",
+      "character_zh": "貝那卡",
+      "costume_zh": "勝利應援"
+    },
+    "67301": {
+      "key": "fire:Levia_1",
+      "character_zh": "萊維亞",
+      "costume_zh": "田徑社社長"
+    },
+    "67302": {
+      "key": "fire:Levia_2",
+      "character_zh": "萊維亞",
+      "costume_zh": "忌妒之夜"
+    },
+    "67303": {
+      "key": "fire:Levia_3",
+      "character_zh": "萊維亞",
+      "costume_zh": "過熱"
+    },
+    "67401": {
+      "key": "light:Michaela_1",
+      "character_zh": "米卡埃拉",
+      "costume_zh": "海邊正義"
+    },
+    "67402": {
+      "key": "light:Michaela_2",
+      "character_zh": "米卡埃拉",
+      "costume_zh": "簽名女王"
+    },
+    "67403": {
+      "key": "light:Michaela_3",
+      "character_zh": "米卡埃拉",
+      "costume_zh": "神聖者"
+    },
+    "67502": {
+      "key": "dark:Luvencia_1",
+      "character_zh": "盧班希亞",
+      "costume_zh": "印鑑掠奪者"
+    },
+    "67503": {
+      "key": "dark:Luvencia_2",
+      "character_zh": "盧班希亞",
+      "costume_zh": "野犬"
+    },
+    "67504": {
+      "key": "dark:Luvencia_3",
+      "character_zh": "盧班希亞",
+      "costume_zh": "海洋先鋒"
+    },
+    "67601": {
+      "key": "water:Wilhelmina_1",
+      "character_zh": "威廉明娜",
+      "costume_zh": "鋼鐵君主"
+    },
+    "67603": {
+      "key": "water:Wilhelmina_2",
+      "character_zh": "威廉明娜",
+      "costume_zh": "水上樂園女王"
+    },
+    "67604": {
+      "key": "water:Wilhelmina_3",
+      "character_zh": "威廉明娜",
+      "costume_zh": "冰雪女王"
+    },
+    "67701": {
+      "key": "water:Granadair_2",
+      "character_zh": "葛拉娜德",
+      "costume_zh": "淨化巫女"
+    },
+    "67702": {
+      "key": "water:Granadair_1",
+      "character_zh": "葛拉娜德",
+      "costume_zh": "葛洛堤女王"
+    },
+    "67801": {
+      "key": "water:Mamonir_1",
+      "character_zh": "馬莫尼勒",
+      "costume_zh": "死亡之夜"
+    },
+    "67803": {
+      "key": "water:Mamonir_2",
+      "character_zh": "馬莫尼勒",
+      "costume_zh": "奇蹟海洋"
+    },
+    "67901": {
+      "key": "fire:Aquila_1",
+      "character_zh": "阿奇拉",
+      "costume_zh": "戰場猛獸"
+    },
+    "67902": {
+      "key": "fire:Aquila_2",
+      "character_zh": "阿奇拉",
+      "costume_zh": "封印的欲望"
+    },
+    "68001": {
+      "key": "dark:Valze_1",
+      "character_zh": "斐傑",
+      "costume_zh": "背叛之夜"
+    }
+  }
+}
