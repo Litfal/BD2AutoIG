@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .bd2db_import_dialog import Bd2dbImportDialog
 from .collection import (
     ELEMENT_LABELS,
     ELEMENTS,
@@ -528,19 +529,7 @@ class CollectionPage(QWidget):
             return
 
         self.reload()
-        lines = [
-            f"文件内共 {result.total_in_file} 件服装，成功匹配 {result.matched} 件。",
-            f"新增持有：{result.newly_owned} 件｜变更：{result.updated} 件｜未变化：{result.unchanged} 件",
-        ]
-        if result.not_in_catalog:
-            preview = "、".join(result.not_in_catalog[:6])
-            more = f" 等 {len(result.not_in_catalog)} 件" if len(result.not_in_catalog) > 6 else ""
-            lines.append(f"\n图鉴尚未收录（已跳过）：\n{preview}{more}")
-        if result.unmapped_ids:
-            preview = ", ".join(result.unmapped_ids[:8])
-            more = f" 等 {len(result.unmapped_ids)} 个" if len(result.unmapped_ids) > 8 else ""
-            lines.append(f"\n未知服装 ID（需更新对照表）：\n{preview}{more}")
-        show_alert(self, "导入完成", "\n".join(lines))
+        Bd2dbImportDialog(result, self).exec()
 
     def _set_element(self, value: str) -> None:
         self.element_filter = value

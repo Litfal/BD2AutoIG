@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .jsonutil import read_json, write_json
@@ -260,6 +260,18 @@ def set_owned(progress: dict[str, int], costume: Costume, plus: int | None) -> d
 
 
 @dataclass
+class Bd2dbImportChange:
+    """BD2DBExporter 匯入時的單筆突破變動明細。"""
+
+    costume: Costume
+    prev_plus: int | None
+    new_plus: int
+
+    def prev_label(self) -> str:
+        return "未持有" if self.prev_plus is None else f"+{self.prev_plus}"
+
+
+@dataclass
 class Bd2dbImportResult:
     """BD2DBExporter 服裝匯入結果摘要。"""
 
@@ -270,6 +282,7 @@ class Bd2dbImportResult:
     unchanged: int
     unmapped_ids: list[str]
     not_in_catalog: list[str]
+    changes: list[Bd2dbImportChange] = field(default_factory=list)
 
 
 def load_bd2db_id_map(path: Path | None = None) -> dict[str, dict[str, str]]:
@@ -303,7 +316,8 @@ def import_bd2db_costumes(
     if not id_map:
         raise ValueError("找不到對照表 data/bd2db_id_map.json。")
 
-    catalog_keys = {item.key for item in scan_catalog()}
+    catalog = scan_catalog()
+    catalog_by_key = {item.key: item for item in catalog}
     progress = load_progress(collection_path)
 
     matched = 0
@@ -312,6 +326,7 @@ def import_bd2db_costumes(
     unchanged = 0
     unmapped_ids: list[str] = []
     not_in_catalog: list[str] = []
+    changes: list[Bd2dbImportChange] = []
 
     for row in rows:
         if not isinstance(row, dict) or "id" not in row or "level" not in row:
@@ -328,7 +343,8 @@ def import_bd2db_costumes(
             continue
 
         key = str(mapped["key"])
-        if key not in catalog_keys:
+        costume = catalog_by_key.get(key)
+        if costume is None:
             label = f"{mapped.get('character_zh', '')} {mapped.get('costume_zh', '')}".strip()
             not_in_catalog.append(f"{label} ({key}, id={gid})" if label else f"{key} (id={gid})")
             continue
@@ -338,14 +354,25 @@ def import_bd2db_costumes(
         if prev is None:
             newly_owned += 1
             updated += 1
+            changes.append(Bd2dbImportChange(costume=costume, prev_plus=None, new_plus=level))
         elif prev != level:
             updated += 1
+            changes.append(Bd2dbImportChange(costume=costume, prev_plus=prev, new_plus=level))
         else:
             unchanged += 1
         progress[key] = level
 
     if updated > 0:
         save_progress(progress, collection_path)
+
+    changes.sort(
+        key=lambda item: (
+            0 if item.prev_plus is None else 1,
+            ELEMENTS.index(item.costume.element),
+            item.costume.character.lower(),
+            item.costume.index,
+        )
+    )
 
     return Bd2dbImportResult(
         total_in_file=len(rows),
@@ -355,4 +382,5 @@ def import_bd2db_costumes(
         unchanged=unchanged,
         unmapped_ids=unmapped_ids,
         not_in_catalog=not_in_catalog,
+        changes=changes,
     )
