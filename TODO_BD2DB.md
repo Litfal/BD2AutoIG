@@ -5,6 +5,7 @@
 - [x] 實作匯入邏輯：`app/collection.py`（`import_bd2db_costumes`、`load_bd2db_id_map`、`Bd2dbImportResult`）
 - [x] 實作圖鑑頁基礎匯入按鈕：`app/collection_page.py`（「导入 BD2DB」按鈕）
 - [x] 建立離線同步腳本：`tools/sync_bd2db_map.py`（嚴格 1:1 對齊 `data/costumes.json`，支援 dry-run / `--apply` / `--override` / `--input-js`）
+- [x] 實作匯入變更明細 UI：`app/bd2db_import_dialog.py`（顯示頭像、突破前後變化、並可直接設定 5 星常駐服裝想要等級）
 
 ---
 
@@ -20,14 +21,11 @@
     - 名稱來源：`bd2db_id_map.json` 的 `character_zh` / `costume_zh` 維持 `bd2db.souseha.com` 原始抓取內容，不做修改（執行期僅依賴 `key`）。
   - **審核工作流**：同步上游 `costumes.json` → 執行 `.venv\Scripts\python.exe tools\sync_bd2db_map.py`（dry-run 初審 → 視需要 `--override` → `--apply`）→ 人工透過 `git diff` 覆核後提交。
 
-### 2. 匯入變更明細 UI（顯示哪些服裝更新了）
+### 2. 匯入變更明細 UI（已實作）
 - **目標**：匯入 `bd2db-costumes_*.json` 後，在介面清楚列出本次實際變動的服裝清單。
 - **實作細節**：
-  - 擴充 `app/collection.py` 的 `Bd2dbImportResult`，記錄每筆新增持有與突破變動明細（例如 `拉德爾 草藥獵人：+2 → +3`、`某某角色：未持有 → +1`）。
-  - 在 `app/collection_page.py` 建立可捲動的匯入結果明細視窗，分類顯示：
-    - 新增持有／突破數變動的服裝清單
-    - 圖鑑尚未收錄的服裝（已跳過）
-    - 未知服裝 ID（提示需要更新對照表）
+  - 擴充 `app/collection.py` 的 `Bd2dbImportResult` 與 `Bd2dbImportChange`，記錄每筆新增持有與突破變動明細。
+  - 新增 `app/bd2db_import_dialog.py`（`Bd2dbImportDialog`），顯示小頭像、破度前後變化（`未持有 → +X` / `+A → +B`），並可針對 5 星常駐服裝即時點擊設定 `⭐ / ⭕ / ❌`（立即寫入 `wanted.json`），下方同時列出圖鑑尚未收錄與未知服裝 ID。
 
 ---
 
