@@ -45,6 +45,7 @@ class ThemedDialog(QDialog):
         buttons.setContentsMargins(0, 6, 0, 0)
         buttons.setSpacing(8)
         buttons.addStretch()
+        self._cancel_btn: QPushButton | None = None
         if cancel:
             cancel_btn = QPushButton(cancel)
             cancel_btn.setObjectName("Secondary")
@@ -53,6 +54,7 @@ class ThemedDialog(QDialog):
             cancel_btn.setMinimumWidth(72)
             cancel_btn.clicked.connect(self.reject)
             buttons.addWidget(cancel_btn)
+            self._cancel_btn = cancel_btn
         ok_btn = QPushButton(confirm)
         ok_btn.setObjectName("Danger" if danger else "Action")
         ok_btn.setCursor(Qt.PointingHandCursor)
@@ -61,6 +63,7 @@ class ThemedDialog(QDialog):
         ok_btn.setDefault(True)
         ok_btn.clicked.connect(self.accept)
         buttons.addWidget(ok_btn)
+        self._ok_btn = ok_btn
         root.addLayout(buttons)
 
     def paintEvent(self, event) -> None:
@@ -98,3 +101,27 @@ def ask_confirm(
 ) -> bool:
     dialog = ThemedDialog(parent, title, message, cancel="取消", danger=danger)
     return dialog.exec() == QDialog.Accepted
+
+
+def ask_sync_conflict(conflicts: list) -> bool | None:
+    """询问用户冲突时保留当前文件夹(True)或本机备份(False)，取消返回 None。"""
+    lines = ["当前文件夹与本机备份（AppData）的以下文件存在差异，请选择要保留哪一份：\n"]
+    for item in conflicts:
+        lines.append(f"• {item.label}")
+        lines.append(f"  当前文件夹：{item.local_summary}")
+        lines.append(f"  本机备份：{item.mirror_summary}")
+    dialog = ThemedDialog(
+        None,
+        "检测到配置不一致",
+        "\n".join(lines),
+        confirm="使用当前文件夹",
+        cancel="使用本机备份",
+    )
+    dialog.setMinimumWidth(460)
+    dialog.setMaximumWidth(560)
+    choice: list[bool | None] = [None]
+    dialog._ok_btn.clicked.connect(lambda: choice.__setitem__(0, True))
+    if dialog._cancel_btn is not None:
+        dialog._cancel_btn.clicked.connect(lambda: choice.__setitem__(0, False))
+    dialog.exec()
+    return choice[0]

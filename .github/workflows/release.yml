@@ -36,7 +36,7 @@ jobs:
       - name: Syntax and import check
         run: |
           python -m compileall -q app tools main.py pack.py
-          python -c "import app, app.paths, app.config, app.collection, app.wanted, app.recognize, app.samples, app.slots, app.cycle, app.game_window, app.stats, app.ui; print('Imports OK:', app.VERSION)"
+          python -c "import app, app.paths, app.user_sync, app.config, app.collection, app.wanted, app.recognize, app.samples, app.slots, app.cycle, app.game_window, app.stats, app.ui; print('Imports OK:', app.VERSION)"
 
       - name: Build Windows bundle
         run: python pack.py
@@ -49,7 +49,7 @@ jobs:
         run: |
           $required = @(
             "dist/BD2AutoIG/BD2AutoIG.exe",
-            "dist/BD2AutoIG/config.json",
+            "dist/BD2AutoIG/config.example.json",
             "dist/BD2AutoIG/data/costumes.json"
           )
           foreach ($path in $required) {

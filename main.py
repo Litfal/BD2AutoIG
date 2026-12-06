@@ -73,8 +73,10 @@ from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import QApplication
 
 from app import VERSION
+from app.dialogs import ask_sync_conflict
 from app.paths import LOGO_PATH, ensure_runtime_files
 from app.ui import MainWindow, apply_dark_theme
+from app.user_sync import apply_conflict_choice
 
 
 def _apply_app_icon(app: QApplication, window: MainWindow) -> None:
@@ -94,7 +96,7 @@ def main() -> None:
 
 
 def _run() -> None:
-    ensure_runtime_files()
+    conflicts = ensure_runtime_files()
     if sys.platform == "win32":
         import ctypes
 
@@ -105,6 +107,10 @@ def _run() -> None:
     app.setStyle("Fusion")
     app.setFont(QFont("Microsoft YaHei UI", 10))
     apply_dark_theme(app)
+    if conflicts:
+        use_local = ask_sync_conflict(conflicts)
+        if use_local is not None:
+            apply_conflict_choice(conflicts, use_local=use_local)
     window = MainWindow()
     _apply_app_icon(app, window)
     window.show()

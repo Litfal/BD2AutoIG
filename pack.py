@@ -250,10 +250,10 @@ def build() -> None:
     slim_pyside(DIST_DIR / "_internal")
     copy_bundle_data(DIST_DIR / "data")
     if example.exists():
-        shutil.copy2(example, DIST_DIR / "config.json")
-    leftover_example = DIST_DIR / "config.example.json"
-    if leftover_example.exists():
-        leftover_example.unlink()
+        shutil.copy2(example, DIST_DIR / "config.example.json")
+    leftover_config = DIST_DIR / "config.json"
+    if leftover_config.exists():
+        leftover_config.unlink()
     print(f"打包完成：{DIST_DIR}（v{VERSION}）")
     print("请把整个「BD2AutoIG」文件夹一起分发，并在没装 Python 的电脑上试一轮找窗、截图、识别。")
 

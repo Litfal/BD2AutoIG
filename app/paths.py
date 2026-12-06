@@ -87,10 +87,11 @@ def migrate_legacy_data_layout() -> None:
         overlays.rmdir()
 
 
-def ensure_runtime_files() -> None:
+def ensure_runtime_files() -> list:
     """exe 首次启动时，把包装里的图鉴和样本拷到 exe 旁边。已有文件不覆盖。"""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     from .config import migrate_legacy_calibration
+    from .user_sync import sync_user_files
 
     migrate_legacy_data_layout()
     migrate_legacy_calibration()
@@ -100,6 +101,4 @@ def ensure_runtime_files() -> None:
             _copy_missing(bundled / relative, DATA_DIR / relative)
         for relative in _SEEDED_FILES:
             _copy_missing(bundled / Path(relative), DATA_DIR / Path(relative))
-    example = ROOT / "config.example.json"
-    if not CONFIG_PATH.exists() and example.exists():
-        shutil.copy2(example, CONFIG_PATH)
+    return sync_user_files()

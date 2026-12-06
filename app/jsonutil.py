@@ -27,3 +27,9 @@ def write_json(path: Path, data: Any, *, indent: int | None = 2, compact: bool =
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
     tmp.replace(path)
+    try:
+        from .user_sync import sync_file_to_mirror
+
+        sync_file_to_mirror(path)
+    except OSError:
+        pass

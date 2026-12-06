@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-07
+
+### 新增功能
+- 新增使用者設定（`config.json`、`data/collection.json`、`data/wanted.json`、`data/gacha_stats.json`）雙寫鏡像同步至 `%LOCALAPPDATA%\BD2AutoIG`，兼顧可攜性與換版無感繼承
+- 新增啟動設定衝突偵測與選擇視窗，當目前資料夾與本機備份內容不一致時可自行決定保留哪一份
+
+### 調整與優化
+- 調整打包產物（`pack.py` 與 CI/Release 流程）改為保留 `config.example.json` 而非預先寫入 `config.json`，避免新解壓資料夾覆蓋既有設定或觸發假衝突
+
 ## [1.1.2] - 2026-12-07
 
 ### 新增功能
