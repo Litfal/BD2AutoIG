@@ -89,10 +89,11 @@ def slot_rects_letterboxed(
     return rects
 
 
-def detect_slot_rects(pixmap: QPixmap) -> list[tuple[float, float, float, float]] | None:
+def detect_slot_rects(pixmap: QImage | QPixmap) -> list[tuple[float, float, float, float]] | None:
     if pixmap.isNull() or pixmap.width() < 120 or pixmap.height() < 80:
         return None
-    image = pixmap.toImage().convertToFormat(QImage.Format.Format_RGB32)
+    raw = pixmap if isinstance(pixmap, QImage) else pixmap.toImage()
+    image = raw.convertToFormat(QImage.Format.Format_RGB32)
     if image.isNull():
         return None
     data, width, height, stride = _image_bytes(image)
@@ -154,17 +155,18 @@ def sample_crop_rects(
 
 
 def crop_slots(
-    pixmap: QPixmap,
+    pixmap: QImage | QPixmap,
     cfg: dict | None = None,
     rects: list[tuple[float, float, float, float]] | None = None,
-) -> list[QPixmap]:
+) -> list[QImage] | list[QPixmap]:
     if rects is None:
         rects, _source = resolve_slot_rects(pixmap, cfg)
-    crops: list[QPixmap] = []
+    empty_factory = QImage if isinstance(pixmap, QImage) else QPixmap
+    crops: list = []
     for rect in sample_crop_rects(rects):
         box = _pixel_rect(rect, pixmap.width(), pixmap.height())
         if box.width() < 2 or box.height() < 2:
-            crops.append(QPixmap())
+            crops.append(empty_factory())
             continue
         crops.append(pixmap.copy(box))
     return crops

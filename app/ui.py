@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+from ctypes import wintypes
 from datetime import datetime
 import math
 import re
-import time
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPainterPath, QPalette, QPixmap
+from PySide6.QtCore import QAbstractNativeEventFilter, QEvent, QSize, Qt, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QImage, QPainter, QPainterPath, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -44,10 +44,15 @@ from .config import (
     load_config,
     save_config,
 )
-from .cycle import OneCycle
 from .dialogs import show_alert
 from .flow_dialog import FlowDialog
-from .game_window import capture_window, find_game_window
+from .game_window import (
+    WM_HOTKEY,
+    capture_window,
+    find_game_window,
+    register_stop_hotkey,
+    unregister_stop_hotkey,
+)
 from .icon_image import costume_pixmap
 from .paths import SAMPLES_DIR
 from .recognize import catalog_map, format_hits, short_name, unknown_slots
@@ -67,6 +72,7 @@ from .wanted import (
     resolve_wanted,
 )
 from .wanted_dialog import WantedDialog
+from .worker import RerollWorker
 
 
 def _gear_icon(size: int = 32, color: str = "#eceef2") -> QIcon:
@@ -515,6 +521,22 @@ class HintScroll(QScrollArea):
         return QSize(hint.width(), 72)
 
 
+class _StopHotkeyFilter(QAbstractNativeEventFilter):
+    _HOTKEY_ID = 1
+
+    def __init__(self, on_hotkey) -> None:
+        super().__init__()
+        self._on_hotkey = on_hotkey
+
+    def nativeEventFilter(self, event_type, message):
+        if event_type == b"windows_generic_MSG" and message is not None:
+            msg = wintypes.MSG.from_address(int(message))
+            if msg.message == WM_HOTKEY and msg.wParam == self._HOTKEY_ID:
+                self._on_hotkey()
+                return True, 0
+        return False, 0
+
+
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
@@ -558,6 +580,18 @@ class MainWindow(QMainWindow):
 
         self.setCentralWidget(root)
 
+        self._hotkey_filter = _StopHotkeyFilter(self.gacha_page.on_hotkey_stop)
+        app = QApplication.instance()
+        if app is not None:
+            app.installNativeEventFilter(self._hotkey_filter)
+        self._hotkey_registered = register_stop_hotkey(
+            int(self.winId()),
+            _StopHotkeyFilter._HOTKEY_ID,
+        )
+        self.gacha_page.set_hotkey_registered(self._hotkey_registered)
+        if not self._hotkey_registered:
+            self.gacha_page.log("提示：系统全局 F8 热键注册失败（可能被其他程序占用），已自动启用轮询回退。")
+
     def _on_open_github(self) -> None:
         QDesktopServices.openUrl(QUrl(_GITHUB_URL))
 
@@ -569,6 +603,13 @@ class MainWindow(QMainWindow):
             self.gacha_page._refresh_eval_inputs()
 
     def closeEvent(self, event) -> None:
+        self.gacha_page.shutdown()
+        if self._hotkey_registered:
+            unregister_stop_hotkey(int(self.winId()), _StopHotkeyFilter._HOTKEY_ID)
+            self._hotkey_registered = False
+        app = QApplication.instance()
+        if app is not None:
+            app.removeNativeEventFilter(self._hotkey_filter)
         flush_stats()
         super().closeEvent(event)
 
@@ -772,17 +813,9 @@ class GachaPage(QWidget):
         super().__init__()
         self.cfg = cfg
         self.running = False
-        self._loop_mode: str | None = None
         self._hwnd = 0
-        self._collect_remaining = 0
-        self._collect_round = 0
-        self._settle_tries = 0
-        self._unknown_tries = 0
-        self._page_after_reroll = False
-        self._skip_hunt_tries = 0
-        self._awaiting_skip = False
-        self._session_unlabeled = 0
-        self._round_started_at = None
+        self._hotkey_registered = False
+        self._worker: RerollWorker | None = None
         self._catalog = catalog_map()
         self._wanted = load_wanted()
         self._progress = load_progress()
@@ -790,13 +823,6 @@ class GachaPage(QWidget):
         self.preview = ScreenshotView()
         self.stats_page = StatsPage()
         self.stats_changed.connect(self._on_stats_changed)
-        self.cycle = OneCycle(self)
-        self.cycle.logged.connect(self.log)
-        self.cycle.finished.connect(self._on_cycle_finished)
-        self._round_started_at: float | None = None
-        self._settle = QTimer(self)
-        self._settle.setSingleShot(True)
-        self._settle.timeout.connect(self._on_settle)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -1275,43 +1301,52 @@ class GachaPage(QWidget):
         )
         return False
 
-    def _ingest_unknowns(self, shot: QPixmap, crops: list[QPixmap], slots: list[int]) -> int:
-        unknown_crops = [crops[slot - 1] for slot in slots if 0 < slot <= len(crops)]
-        added, archived = self.library.ingest(
-            unknown_crops,
-            self._collect_round,
-            (shot.width(), shot.height()),
-            slots=slots,
-        )
-        self._collect_round += 1
-        self._refresh_sample_label()
-        parts = []
-        if added:
-            parts.append(f"已新存 {added} 张到 data/samples/raw/，请补 labels.json")
-        if archived:
-            parts.append(f"另有 {archived} 张与已有样本过近，未重复保存")
-        if parts:
-            self.log("；".join(parts) + "。")
-        else:
-            self.log("未识别卡面未能保存，请确认格子套准后再试。")
-        return added
+    def set_hotkey_registered(self, registered: bool) -> None:
+        self._hotkey_registered = registered
 
-    def _start_reroll(self) -> None:
-        if self._stop_on_cycles():
-            self.log(f"还剩 {self._collect_remaining} 轮重抽。不会点「确定结果」。")
+    def on_hotkey_stop(self) -> None:
+        if self._worker is not None and self._worker.running:
+            self._worker.request_stop("已按 F8 急停。")
+
+    def shutdown(self) -> None:
+        if self._worker is not None and self._worker.running:
+            self._worker.request_stop("已停止。")
+            self._worker.join(timeout=2.0)
+
+    def _on_worker_slots(self, shot: QImage, rects: list, costume_ids: list, source: str) -> None:
+        pixmap = QPixmap.fromImage(shot)
+        self.preview.set_shot(annotate_slots(pixmap, self.cfg, rects))
+        if source == "detect":
+            self.slot_strip.set_results(costume_ids, self._catalog)
         else:
-            self.log("继续重抽。不会点「确定结果」。")
-        self._round_started_at = time.monotonic()
-        self.cycle.start(self._hwnd, self.cfg)
+            self.slot_strip.clear_results()
+
+    def _on_worker_pull(self, costume_ids: list, elapsed_sec: float | None) -> None:
+        record_pull(
+            costume_ids,
+            self._catalog,
+            flush_interval=self._cfg_int("stats_flush_interval"),
+            duration_sec=elapsed_sec,
+        )
+        self.stats_changed.emit()
+
+    def _on_worker_alert(self, title: str, message: str, kind: str) -> None:
+        self._alert(title, message, kind)
+
+    def _on_worker_finished(self, _reason: str) -> None:
+        self._worker = None
+        flush_stats()
+        self._set_busy(False)
+        self._refresh_sample_label()
 
     def _on_start_or_stop(self) -> None:
-        if self.running or self.cycle.running or self._loop_mode:
+        if self.running or (self._worker is not None and self._worker.running):
             self._on_stop()
             return
         self._on_start()
 
     def _on_start(self) -> None:
-        if self.cycle.running or self._loop_mode:
+        if self._worker is not None and self._worker.running:
             return
         if not self._stop_on_cycles() and not self._stop_on_expected():
             show_alert(self, "无法开始", "至少设置一项终止条件才能开始")
@@ -1331,199 +1366,46 @@ class GachaPage(QWidget):
         if found is None:
             return
         game, shot = found
-        self._loop_mode = "start"
         self._hwnd = game.hwnd
-        self._collect_remaining = clamp_max_cycles(self.max_cycles.value()) if self._stop_on_cycles() else 0
-        self._collect_round = 0
-        self._settle_tries = 0
-        self._unknown_tries = 0
-        self._page_after_reroll = False
-        self._skip_hunt_tries = 0
-        self._awaiting_skip = False
-        self._session_unlabeled = 0
-        self._round_started_at = None
+        max_cycles = clamp_max_cycles(self.max_cycles.value()) if self._stop_on_cycles() else 0
         self._set_busy(True)
         mode = "采集开启" if self._collect_on() else "采集关闭"
         stops = []
         if self._stop_on_cycles():
-            stops.append(f"达到循环次数（最多 {self._collect_remaining} 轮）")
+            stops.append(f"达到循环次数（最多 {max_cycles} 轮）")
         if self._stop_on_expected():
             stops.append("达到预期结果")
         self.log(f"开始（{mode}）：{' 或 '.join(stops)}。不会点击金色「确定结果」。")
-        self._evaluate_page(shot, after_reroll=False)
+
+        worker = RerollWorker(
+            hwnd=game.hwnd,
+            initial_shot=shot.toImage(),
+            cfg=self.cfg,
+            catalog=self._catalog,
+            wanted=self._wanted,
+            progress=self._progress,
+            library=self.library,
+            collect_on=self._collect_on(),
+            stop_on_cycles=self._stop_on_cycles(),
+            stop_on_expected=self._stop_on_expected(),
+            max_cycles=max_cycles,
+            use_hotkey_fallback=not self._hotkey_registered,
+            parent=self,
+        )
+        worker.logged.connect(self.log)
+        worker.slots_updated.connect(self._on_worker_slots)
+        worker.pull_recorded.connect(self._on_worker_pull)
+        worker.sample_count_changed.connect(self._refresh_sample_label)
+        worker.alert_requested.connect(self._on_worker_alert)
+        worker.finished.connect(self._on_worker_finished)
+        self._worker = worker
+        worker.start()
 
     def _on_stop(self) -> None:
-        self._settle.stop()
-        if self.cycle.running:
-            self.cycle.stop("已停止。")
-            return
-        if self._loop_mode:
-            self._finish_loop("已停止。")
+        if self._worker is not None and self._worker.running:
+            self._worker.request_stop("已停止。")
             return
         self._set_busy(False)
-
-    def _unlabeled_note(self) -> str:
-        if self._session_unlabeled <= 0:
-            return ""
-        return f"本次有 {self._session_unlabeled} 件未标注服装已存到 data/samples/raw/。"
-
-    def _finish_loop(self, reason: str | None = None) -> None:
-        self._settle.stop()
-        self._unknown_tries = 0
-        self._awaiting_skip = False
-        self._loop_mode = None
-        self._round_started_at = None
-        flush_stats()
-        self._set_busy(False)
-        self._refresh_sample_label()
-        note = self._unlabeled_note()
-        if reason:
-            self.log(reason)
-        if note and (not reason or "未标注" not in reason):
-            self.log(note)
-
-    def _on_settle(self) -> None:
-        if not self._loop_mode:
-            return
-        found = self._find_game()
-        if found is None:
-            self._finish_loop("已中断：找不到游戏窗口。")
-            return
-        game, shot = found
-        self._hwnd = game.hwnd
-        self._evaluate_page(shot, after_reroll=self._page_after_reroll)
 
     def _cfg_int(self, key: str) -> int:
         return int(self.cfg[key])
-
-    def _evaluate_page(self, shot: QPixmap, after_reroll: bool) -> None:
-        source, crops, costume_ids = self._show_slots(shot)
-        if source != "detect":
-            if after_reroll:
-                self._retry_skip_or_stop()
-                return
-            if self._settle_tries < self._cfg_int("locate_retry_max"):
-                self._settle_tries += 1
-                self._page_after_reroll = after_reroll
-                wait = self._cfg_int("locate_retry_ms")
-                self.log(f"结果页还没稳定，{wait}ms 后再识别。")
-                self._settle.start(wait)
-                return
-            self._finish_loop("格子未稳定套住十连，已停止重抽。请停在结果页后重试。")
-            self._alert("无法识别", "格子未稳定套住十连，已停止重抽。请确认停在抽取结果页后再试。")
-            return
-        self._skip_hunt_tries = 0
-        unknown = unknown_slots(costume_ids)
-        identify_max = self._cfg_int("identify_retry_max")
-        if unknown and self._unknown_tries < identify_max:
-            self._unknown_tries += 1
-            self._page_after_reroll = after_reroll
-            slots_text = self._join_slots(unknown)
-            wait = self._cfg_int("identify_retry_ms")
-            self.log(f"格子 {slots_text} 未识别，{wait}ms 后重试（{self._unknown_tries}/{identify_max}）。")
-            self._settle.start(wait)
-            return
-        self._unknown_tries = 0
-        elapsed_sec: float | None = None
-        if after_reroll and self._round_started_at is not None:
-            elapsed_sec = max(0.0, time.monotonic() - self._round_started_at)
-        self._round_started_at = None
-        record_pull(
-            costume_ids,
-            self._catalog,
-            flush_interval=self._cfg_int("stats_flush_interval"),
-            duration_sec=elapsed_sec,
-        )
-        self.stats_changed.emit()
-        if unknown:
-            added = self._ingest_unknowns(shot, crops, unknown)
-            self._session_unlabeled += added
-            slots_text = self._join_slots(unknown)
-            if not self._collect_on():
-                self._finish_loop(f"格子 {slots_text} 未能识别，已停止重抽。")
-                if added:
-                    detail = "未识别卡面已存到 data/samples/raw/，请补上服装 id 后再继续。"
-                else:
-                    detail = "这些卡面与尚未标注的样本相似，请先补标注后再继续。"
-                self._alert(
-                    "有服装未能识别",
-                    f"格子 {slots_text} 未能对照已有样本识别，已停止重抽。\n{detail}",
-                    "error",
-                )
-                return
-            self.log(f"采集模式：格子 {slots_text} 未识别已保存，本轮继续。")
-        star, accept, reject = count_wanted(
-            costume_ids,
-            self._catalog,
-            self._wanted,
-            self._progress,
-        )
-        counts = format_wanted_counts(star, accept, reject)
-        elapsed_note = f"（耗时 {elapsed_sec:.2f}s）" if elapsed_sec is not None else ""
-        if self._stop_on_expected() and meets_expected(star, accept, reject, self.cfg):
-            self._finish_loop(f"本轮 {counts}{elapsed_note}，已符合预期。请手动点金色「确定结果」。")
-            extra = self._unlabeled_note()
-            self._alert(
-                "已达到条件",
-                f"本轮 {counts}，已符合预期。\n请手动点金色「确定结果」。本助手不会代点。"
-                + (f"\n{extra}" if extra else ""),
-                "success",
-            )
-            return
-        if after_reroll and self._stop_on_cycles() and self._collect_remaining <= 0:
-            note = self._unlabeled_note()
-            self._finish_loop("已跑完设定循环次数。不会点击「确定结果」。")
-            if note:
-                self._alert("循环结束", note, "error")
-            return
-        if self._stop_on_expected():
-            self.log(f"本轮 {counts}{elapsed_note}，未达标，继续重抽。")
-        else:
-            self.log(f"本轮 {counts}{elapsed_note}，继续重抽。")
-        self._start_reroll()
-
-    def _retry_skip_or_stop(self) -> None:
-        limit = self._cfg_int("skip_hunt_max")
-        if self._skip_hunt_tries >= limit:
-            self._finish_loop(f"点了 {limit} 次跳过仍未看到十连结果，已停止重抽。")
-            self._alert(
-                "未回到结果页",
-                f"已在「跳过」处点了 {limit} 次，画面上仍找不到十连。已停止重抽。\n请确认动画是否卡住，或停在抽取结果页后再试。",
-            )
-            return
-        self._skip_hunt_tries += 1
-        clicks = self._cfg_int("extra_skip_clicks")
-        self.log(f"还没看到十连，再点 {clicks} 次跳过（{self._skip_hunt_tries}/{limit}）。")
-        self._awaiting_skip = True
-        self.cycle.skip_once(self._hwnd, self.cfg)
-
-    def _on_cycle_finished(self, reason: str) -> None:
-        self.cfg = load_config()
-        if self._awaiting_skip:
-            self._awaiting_skip = False
-            if reason:
-                self.log(reason)
-            if not self._loop_mode:
-                self._set_busy(False)
-                return
-            if reason.startswith("已再点跳过"):
-                self._page_after_reroll = True
-                self._settle.start(self._cfg_int("extra_skip_after_ms"))
-                return
-            self._finish_loop(reason)
-            return
-        completed = "完成" in reason
-        if reason:
-            self.log(reason)
-        if not self._loop_mode:
-            self._set_busy(False)
-            return
-        if not completed:
-            self._finish_loop()
-            return
-        self._collect_remaining -= 1
-        self._settle_tries = 0
-        self._unknown_tries = 0
-        self._page_after_reroll = True
-        self._skip_hunt_tries = 1
-        self._settle.start(self._cfg_int("after_skip_ms"))

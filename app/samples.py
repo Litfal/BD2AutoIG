@@ -601,10 +601,11 @@ def _hist_l1(left, right) -> float:
     return sum(abs(float(a) - float(b)) for a, b in zip(left, right))
 
 
-def _to_pil(pixmap: QPixmap) -> Image.Image | None:
+def _to_pil(pixmap: QImage | QPixmap) -> Image.Image | None:
     if pixmap.isNull():
         return None
-    image = pixmap.toImage().convertToFormat(QImage.Format.Format_RGBA8888)
+    raw = pixmap if isinstance(pixmap, QImage) else pixmap.toImage()
+    image = raw.convertToFormat(QImage.Format.Format_RGBA8888)
     if image.isNull():
         return None
     width, height = image.width(), image.height()

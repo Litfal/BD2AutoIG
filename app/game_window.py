@@ -24,6 +24,8 @@ MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
 SW_RESTORE = 9
 VK_F8 = 0x77
+WM_HOTKEY = 0x0312
+MOD_NOREPEAT = 0x4000
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
 # 金色「确定结果 / 购买」所在区域，任何点击都不得落入。
@@ -311,10 +313,15 @@ def find_game_window(keywords: list[str]) -> GameWindow | None:
     return windows[0] if windows else None
 
 
+def capture_window_image(hwnd: int) -> QImage | None:
+    """线程安全截屏：仅使用 Win32 PrintWindow 与 QImage，可在背景线程调用。"""
+    return _capture_print_window_image(hwnd)
+
+
 def capture_window(hwnd: int) -> QPixmap | None:
-    pixmap = _capture_print_window(hwnd)
-    if pixmap is not None and not pixmap.isNull():
-        return pixmap
+    image = _capture_print_window_image(hwnd)
+    if image is not None and not image.isNull():
+        return QPixmap.fromImage(image)
     return _capture_qt(hwnd)
 
 
@@ -335,6 +342,20 @@ def _capture_qt(hwnd: int) -> QPixmap | None:
     return pixmap
 
 
+def _crop_client_image(image: QImage, hwnd: int) -> QImage:
+    x, y, width, height = _client_box(hwnd)
+    if width <= 0 or height <= 0:
+        return image
+    x = max(0, min(x, image.width() - 1))
+    y = max(0, min(y, image.height() - 1))
+    width = min(width, image.width() - x)
+    height = min(height, image.height() - y)
+    if width < 2 or height < 2:
+        return image
+    cropped = image.copy(x, y, width, height)
+    return cropped if not cropped.isNull() else image
+
+
 def _crop_client(pixmap: QPixmap, hwnd: int) -> QPixmap:
     x, y, width, height = _client_box(hwnd)
     if width <= 0 or height <= 0:
@@ -349,7 +370,7 @@ def _crop_client(pixmap: QPixmap, hwnd: int) -> QPixmap:
     return cropped if not cropped.isNull() else pixmap
 
 
-def _bitmap_to_pixmap(memory_dc, bitmap, width: int, height: int) -> QPixmap | None:
+def _bitmap_to_image(memory_dc, bitmap, width: int, height: int) -> QImage | None:
     info = BITMAPINFO()
     info.bmiHeader.biSize = ctypes.sizeof(BITMAPINFOHEADER)
     info.bmiHeader.biWidth = width
@@ -369,11 +390,10 @@ def _bitmap_to_pixmap(memory_dc, bitmap, width: int, height: int) -> QPixmap | N
     )
     if copied == 0:
         return None
-    image = QImage(buffer, width, height, width * 4, QImage.Format.Format_ARGB32).copy()
-    return QPixmap.fromImage(image)
+    return QImage(buffer, width, height, width * 4, QImage.Format.Format_ARGB32).copy()
 
 
-def _print_window_to_pixmap(hwnd: int, width: int, height: int, flags: int) -> QPixmap | None:
+def _print_window_to_image(hwnd: int, width: int, height: int, flags: int) -> QImage | None:
     if width <= 0 or height <= 0:
         return None
     window_dc = user32.GetWindowDC(hwnd)
@@ -385,7 +405,7 @@ def _print_window_to_pixmap(hwnd: int, width: int, height: int, flags: int) -> Q
     try:
         if not user32.PrintWindow(hwnd, memory_dc, flags):
             return None
-        return _bitmap_to_pixmap(memory_dc, bitmap, width, height)
+        return _bitmap_to_image(memory_dc, bitmap, width, height)
     finally:
         gdi32.SelectObject(memory_dc, previous)
         gdi32.DeleteObject(bitmap)
@@ -393,22 +413,30 @@ def _print_window_to_pixmap(hwnd: int, width: int, height: int, flags: int) -> Q
         user32.ReleaseDC(hwnd, window_dc)
 
 
-def _capture_print_window(hwnd: int) -> QPixmap | None:
+def _capture_print_window_image(hwnd: int) -> QImage | None:
     window_w, window_h = _window_size(hwnd)
     for flags in (PW_RENDERFULLCONTENT, 0):
-        pixmap = _print_window_to_pixmap(hwnd, window_w, window_h, flags)
-        if pixmap is None or pixmap.isNull():
+        image = _print_window_to_image(hwnd, window_w, window_h, flags)
+        if image is None or image.isNull():
             continue
-        cropped = _crop_client(pixmap, hwnd)
+        cropped = _crop_client_image(image, hwnd)
         if cropped is not None and not cropped.isNull():
             return cropped
 
     _x, _y, client_w, client_h = _client_box(hwnd)
     for flags in (PW_CLIENTONLY | PW_RENDERFULLCONTENT, PW_CLIENTONLY):
-        pixmap = _print_window_to_pixmap(hwnd, client_w, client_h, flags)
-        if pixmap is not None and not pixmap.isNull():
-            return pixmap
+        image = _print_window_to_image(hwnd, client_w, client_h, flags)
+        if image is not None and not image.isNull():
+            return image
     return None
+
+
+def register_stop_hotkey(hwnd: int, hotkey_id: int = 1) -> bool:
+    return bool(user32.RegisterHotKey(hwnd, hotkey_id, MOD_NOREPEAT, VK_F8))
+
+
+def unregister_stop_hotkey(hwnd: int, hotkey_id: int = 1) -> None:
+    user32.UnregisterHotKey(hwnd, hotkey_id)
 
 
 def is_stop_hotkey_down() -> bool:
