@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install "pyinstaller>=6.0"
+
+      - name: Syntax and import check
+        run: |
+          python -m compileall -q app tools main.py pack.py
+          python -c "import app, app.paths, app.config, app.collection, app.wanted, app.recognize, app.samples, app.slots, app.cycle, app.game_window, app.stats, app.ui; print('Imports OK:', app.VERSION)"
+
+      - name: Build Windows bundle
+        run: python pack.py
+
+      - name: Create release zip
+        run: python tools/zip_release.py
+
+      - name: Verify bundle output
+        shell: pwsh
+        run: |
+          $required = @(
+            "dist/BD2AutoIG/BD2AutoIG.exe",
+            "dist/BD2AutoIG/config.json",
+            "dist/BD2AutoIG/data/costumes.json"
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path $path)) {
+              throw "Missing expected bundle file: $path"
+            }
+          }
+          $zips = Get-ChildItem -Path "dist" -Filter "BD2AutoIG-*.zip"
+          if (-not $zips) {
+            throw "Missing release zip in dist/"
+          }
+          $zips | ForEach-Object { Write-Host "Built $($_.Name) ($($_.Length) bytes)" }
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BD2AutoIG-windows-${{ github.sha }}
+          path: dist/BD2AutoIG-*.zip
+          if-no-files-found: error
+          retention-days: 14
