@@ -11,6 +11,8 @@ permissions:
 env:
   PYTHONUTF8: "1"
   PYTHONIOENCODING: "utf-8"
+  # 增量更新包的基底版本 tag（依賴套件或資源有大變動時，先發布新完整版再更新此處）
+  PATCH_BASE_TAG: "v1.1.3"
 
 jobs:
   release:
@@ -43,6 +45,39 @@ jobs:
 
       - name: Create release zip
         run: python tools/zip_release.py
+
+      - name: Create incremental patch zip
+        if: env.PATCH_BASE_TAG != '' && env.PATCH_BASE_TAG != github.ref_name
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $baseTag = "${{ env.PATCH_BASE_TAG }}"
+          $baseVer = $baseTag.TrimStart("v")
+          $baseZipDir = "build/base_zip"
+          $baseExtractDir = "build/base_release"
+          New-Item -ItemType Directory -Force -Path $baseZipDir, $baseExtractDir | Out-Null
+
+          gh release download $baseTag --pattern "BD2AutoIG-$baseVer.zip" --dir $baseZipDir
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Could not download base release $baseTag (BD2AutoIG-$baseVer.zip); skipping incremental patch."
+            exit 0
+          }
+
+          $zipFile = Get-ChildItem -Path $baseZipDir -Filter "BD2AutoIG-$baseVer.zip" | Select-Object -First 1
+          if (-not $zipFile) {
+            Write-Warning "Base zip not found after download; skipping incremental patch."
+            exit 0
+          }
+
+          Expand-Archive -Path $zipFile.FullName -DestinationPath $baseExtractDir -Force
+          $baseDir = Join-Path $baseExtractDir "BD2AutoIG"
+          if (-not (Test-Path $baseDir)) {
+            Write-Warning "Extracted base directory missing BD2AutoIG/; skipping incremental patch."
+            exit 0
+          }
+
+          python tools/make_patch.py --base-dir $baseDir --new-dir "dist/BD2AutoIG" --base-version $baseVer
 
       - name: Verify bundle output
         shell: pwsh
