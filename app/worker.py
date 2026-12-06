@@ -76,6 +76,7 @@ class RerollWorker(QObject):
         self._stop_on_expected = stop_on_expected
         self._collect_remaining = max_cycles if stop_on_cycles else 0
         self._use_hotkey_fallback = use_hotkey_fallback
+        self._hotkey_was_down = use_hotkey_fallback and is_stop_hotkey_down()
 
         self._stop_event = threading.Event()
         self._stop_lock = threading.Lock()
@@ -110,9 +111,12 @@ class RerollWorker(QObject):
     def _check_cancel(self) -> None:
         if self._stop_event.is_set():
             raise _CancelledError()
-        if self._use_hotkey_fallback and is_stop_hotkey_down():
-            self.request_stop("已按 F8 急停。")
-            raise _CancelledError()
+        if self._use_hotkey_fallback:
+            down = is_stop_hotkey_down()
+            if down and not self._hotkey_was_down:
+                self.request_stop("已按 F8 急停。")
+                raise _CancelledError()
+            self._hotkey_was_down = down
 
     def _wait_ms(self, ms: int) -> None:
         self._check_cancel()

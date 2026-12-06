@@ -7,7 +7,7 @@ from datetime import datetime
 import math
 import re
 
-from PySide6.QtCore import QAbstractNativeEventFilter, QEvent, QSize, Qt, QUrl, Signal
+from PySide6.QtCore import QAbstractNativeEventFilter, QEvent, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QImage, QPainter, QPainterPath, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -50,6 +50,7 @@ from .game_window import (
     WM_HOTKEY,
     capture_window,
     find_game_window,
+    is_stop_hotkey_down,
     register_stop_hotkey,
     unregister_stop_hotkey,
 )
@@ -580,7 +581,7 @@ class MainWindow(QMainWindow):
 
         self.setCentralWidget(root)
 
-        self._hotkey_filter = _StopHotkeyFilter(self.gacha_page.on_hotkey_stop)
+        self._hotkey_filter = _StopHotkeyFilter(self.gacha_page.on_hotkey_toggle)
         app = QApplication.instance()
         if app is not None:
             app.installNativeEventFilter(self._hotkey_filter)
@@ -816,6 +817,10 @@ class GachaPage(QWidget):
         self._hwnd = 0
         self._hotkey_registered = False
         self._worker: RerollWorker | None = None
+        self._idle_hotkey_was_down = False
+        self._idle_hotkey_timer = QTimer(self)
+        self._idle_hotkey_timer.setInterval(80)
+        self._idle_hotkey_timer.timeout.connect(self._poll_idle_hotkey)
         self._catalog = catalog_map()
         self._wanted = load_wanted()
         self._progress = load_progress()
@@ -965,7 +970,7 @@ class GachaPage(QWidget):
         hint_inner.setSpacing(6)
 
         hint_lines = [
-            f"1. 立即停止快捷键：{self.cfg.get('stop_hotkey', 'F8')}",
+            f"1. 开始 / 立即停止快捷键：{self.cfg.get('stop_hotkey', 'F8')}",
             "2. 请手动进入到游戏的无限抽抽乐的抽取结果页面再点击“开始”或“测试”",
             "3. 至少设置一种终止条件才能开始循环抽取。如果两项都设置，满足任意一个条件便会停止；",
             "4. 建议正式开启循环抽取前先进行“测试”，应用会尝试定位游戏窗口、截图并识别服装，确认应用能正确工作后再开始；",
@@ -1176,7 +1181,7 @@ class GachaPage(QWidget):
         self._refresh_eval_inputs()
 
     def eventFilter(self, watched, event: QEvent):
-        if event.type() in (QEvent.MouseButtonPress, QEvent.Wheel, QEvent.FocusIn):
+        if event.type() in (QEvent.MouseButtonPress, QEvent.Wheel):
             if watched is self.max_cycles:
                 self._ensure_stop_cycles()
         return super().eventFilter(watched, event)
@@ -1303,12 +1308,31 @@ class GachaPage(QWidget):
 
     def set_hotkey_registered(self, registered: bool) -> None:
         self._hotkey_registered = registered
+        if registered:
+            self._idle_hotkey_timer.stop()
+        else:
+            self._idle_hotkey_was_down = is_stop_hotkey_down()
+            self._idle_hotkey_timer.start()
 
-    def on_hotkey_stop(self) -> None:
+    def _poll_idle_hotkey(self) -> None:
+        if self.running or (self._worker is not None and self._worker.running):
+            self._idle_hotkey_was_down = is_stop_hotkey_down()
+            return
+        down = is_stop_hotkey_down()
+        if down and not self._idle_hotkey_was_down:
+            self.on_hotkey_toggle()
+        self._idle_hotkey_was_down = down
+
+    def on_hotkey_toggle(self) -> None:
         if self._worker is not None and self._worker.running:
             self._worker.request_stop("已按 F8 急停。")
+            return
+        if self.running or QApplication.activeModalWidget() is not None:
+            return
+        self._on_start()
 
     def shutdown(self) -> None:
+        self._idle_hotkey_timer.stop()
         if self._worker is not None and self._worker.running:
             self._worker.request_stop("已停止。")
             self._worker.join(timeout=2.0)
