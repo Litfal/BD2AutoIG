@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
 jobs:
   release:
     runs-on: windows-latest
@@ -59,7 +63,47 @@ jobs:
           }
           $zips | ForEach-Object { Write-Host "Built $($_.Name) ($($_.Length) bytes)" }
 
-      - name: Publish GitHub Release
+      - name: Extract release notes from CHANGELOG.md
+        id: changelog
+        shell: pwsh
+        run: |
+          @'
+          import os, re
+          from pathlib import Path
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          version = tag[1:] if tag.startswith("v") else tag
+          changelog = Path("CHANGELOG.md")
+          notes = ""
+          if changelog.exists():
+              text = changelog.read_text(encoding="utf-8")
+              pattern = re.compile(rf"^##\s+\[?{re.escape(version)}\]?(?:\s|$).*$", re.MULTILINE)
+              match = pattern.search(text)
+              if match:
+                  rest = text[match.end():]
+                  next_heading = re.search(r"^##\s+", rest, re.MULTILINE)
+                  section = rest[:next_heading.start()] if next_heading else rest
+                  notes = section.strip()
+
+          has_notes = "true" if notes else "false"
+          if notes:
+              Path("release_notes.md").write_text(notes + "\n", encoding="utf-8")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"has_notes={has_notes}\n")
+          print(f"CHANGELOG section for {version}: found={has_notes}")
+          '@ | python -
+
+      - name: Publish GitHub Release (with CHANGELOG notes)
+        if: steps.changelog.outputs.has_notes == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/BD2AutoIG-*.zip
+          body_path: release_notes.md
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+
+      - name: Publish GitHub Release (fallback)
+        if: steps.changelog.outputs.has_notes != 'true'
         uses: softprops/action-gh-release@v2
         with:
           files: dist/BD2AutoIG-*.zip
