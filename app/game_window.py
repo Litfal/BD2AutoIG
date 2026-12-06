@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ctypes
 import os
-import random
 import time
 from ctypes import wintypes
 from dataclasses import dataclass
@@ -451,20 +450,16 @@ def focus_window(hwnd: int) -> bool:
     return True
 
 
-def _sleep_ms(low: int, high: int) -> None:
-    time.sleep(random.randint(low, high) / 1000.0)
-
-
 def _send_mouse_click() -> None:
     extra = ULONG_PTR(0)
     down = INPUT(type=INPUT_MOUSE, mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTDOWN, 0, extra))
     up = INPUT(type=INPUT_MOUSE, mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTUP, 0, extra))
     sent = user32.SendInput(1, ctypes.byref(down), ctypes.sizeof(INPUT))
-    _sleep_ms(55, 170)
+    time.sleep(0.02)
     sent += user32.SendInput(1, ctypes.byref(up), ctypes.sizeof(INPUT))
     if sent < 2:
         user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
-        _sleep_ms(55, 170)
+        time.sleep(0.02)
         user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
 
 
@@ -477,6 +472,4 @@ def click_client(hwnd: int, nx: float, ny: float) -> None:
     focus_window(hwnd)
     sx, sy = client_to_screen(hwnd, nx, ny)
     user32.SetCursorPos(sx, sy)
-    _sleep_ms(80, 260)
     _send_mouse_click()
-    _sleep_ms(40, 140)
