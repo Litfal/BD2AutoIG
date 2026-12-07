@@ -1,5 +1,7 @@
 {
   "window_title_keywords": ["BrownDust", "棕色尘埃"],
+  "resize_window_enabled": true,
+  "resize_window_width": 640,
   "min_effective_5star": 4,
   "sound_enabled": true,
   "collect_mode": false,

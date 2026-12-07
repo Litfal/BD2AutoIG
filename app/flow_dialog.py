@@ -7,6 +7,7 @@ import math
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QFrame,
     QGraphicsScene,
@@ -21,6 +22,10 @@ from PySide6.QtWidgets import (
 from .config import (
     ACTION_INTERVAL_CEILING_MS,
     ACTION_INTERVAL_FLOOR_MS,
+    DEFAULT_GAME_WINDOW_WIDTH,
+    MAX_GAME_WINDOW_WIDTH,
+    MIN_GAME_WINDOW_WIDTH,
+    calc_16_9_height,
     flow_timing_defaults,
     flow_timing_extreme,
     load_config,
@@ -49,7 +54,7 @@ _ARROW = QColor("#c5ccd6")
 _BOX_W = 240
 _BOX_H = 68
 _NODES = (
-    ("start", "开始\n（已在结果页）", 344, 214),
+    ("start", "开始\n（已在结果页）", 344, 114),
     ("proc", "截图并定位\n十连位置", 344, 314),
     ("dia", "已定位到\n十连位置？", 344, 414),
     ("dia", "是否是刚开始？\n（未点过跳过）", 648, 414),
@@ -75,6 +80,7 @@ _NODES = (
     ("proc", "", 344, 1952),
     ("proc", "", 344, 2052),
     ("proc", "", 344, 2152),
+    ("proc", "", 344, 214),
 )
 
 _CANVAS_W = 1556
@@ -124,6 +130,7 @@ class CycleFlowChart(QWidget):
     def _build_fields(self) -> None:
         ceiling = ACTION_INTERVAL_CEILING_MS
         floor = ACTION_INTERVAL_FLOOR_MS
+        self._place(self._window_resize_box(), 26)
         self._place(self._count_row("已重试", "locate_retry_max", 1, 20, "次？"), 4)
         self._place(self._ms_row("等待", "locate_retry_ms", ceiling), 5)
         self._place(self._count_row("已重试", "skip_hunt_max", 1, 20, "次？"), 6)
@@ -241,18 +248,84 @@ class CycleFlowChart(QWidget):
         layout.addWidget(self._range_row("每次间隔", min_key, max_key, floor, ACTION_INTERVAL_CEILING_MS))
         return box
 
+    def _window_resize_box(self) -> QWidget:
+        cfg = load_config()
+        box = QWidget(self)
+        box.setStyleSheet("background: transparent;")
+        layout = QVBoxLayout(box)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+
+        self._resize_check = QCheckBox("检查并设置窗口大小", box)
+        self._resize_check.setStyleSheet(
+            "QCheckBox { color: #eceef2; background: transparent; font-size: 13px; font-weight: 600; }"
+        )
+        self._resize_check.setChecked(bool(cfg.get("resize_window_enabled", True)))
+        self._resize_check.toggled.connect(self._sync_resize_controls)
+        layout.addWidget(self._resize_check, 0, Qt.AlignCenter)
+
+        row = QWidget(box)
+        row.setStyleSheet("background: transparent;")
+        row_layout = QHBoxLayout(row)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        row_layout.setSpacing(4)
+        self._resize_width_label = self._ink_label("宽度", row)
+        self._resize_width_label.setStyleSheet(
+            "color: #c5ccd6; background: transparent; font-size: 13px; font-weight: 600;"
+        )
+        self._resize_width = NumberEdit(row)
+        self._resize_width.setRange(MIN_GAME_WINDOW_WIDTH, MAX_GAME_WINDOW_WIDTH)
+        self._resize_width.setFixedSize(52, 22)
+        self._resize_width.setStyleSheet(
+            "QLineEdit { background: #16181d; color: #eceef2; border: 1px solid #5a6270;"
+            " border-radius: 4px; padding: 0 2px; }"
+            "QLineEdit:read-only { color: #eceef2; border: 1px solid #3a4150; }"
+        )
+        self._resize_width.setValue(int(cfg.get("resize_window_width", DEFAULT_GAME_WINDOW_WIDTH)))
+        self._resize_width.installEventFilter(self)
+        self._resize_preview = QLabel("", row)
+        self._resize_preview.setStyleSheet("color: #9aa3b2; background: transparent; font-size: 12px;")
+        self._resize_width.valueChanged.connect(self._update_resize_preview)
+        self._update_resize_preview(self._resize_width.value())
+
+        row_layout.addWidget(self._resize_width_label)
+        row_layout.addWidget(self._resize_width)
+        row_layout.addWidget(self._resize_preview)
+        layout.addWidget(row, 0, Qt.AlignCenter)
+        return box
+
+    def _update_resize_preview(self, width: int) -> None:
+        height = calc_16_9_height(max(MIN_GAME_WINDOW_WIDTH, int(width)))
+        self._resize_preview.setText(f"× {height} px")
+
+    def _sync_resize_controls(self) -> None:
+        checked = self._resize_check.isChecked()
+        self._resize_width.setReadOnly(not (self._editing and checked))
+        self._resize_width_label.setEnabled(checked)
+        self._resize_preview.setEnabled(checked)
+
     def set_editing(self, editing: bool) -> None:
         self._editing = editing
         for edit in self._edits.values():
             edit.setReadOnly(not editing)
+        self._resize_check.setEnabled(editing)
+        self._sync_resize_controls()
 
-    def timing_values(self) -> dict[str, int]:
-        return {key: int(edit.value()) for key, edit in self._edits.items()}
+    def timing_values(self) -> dict[str, int | bool]:
+        values: dict[str, int | bool] = {key: int(edit.value()) for key, edit in self._edits.items()}
+        values["resize_window_enabled"] = self._resize_check.isChecked()
+        values["resize_window_width"] = int(self._resize_width.value())
+        return values
 
     def apply_timing(self, values: dict) -> None:
         for key, edit in self._edits.items():
             if key in values:
                 edit.setValue(int(values[key]))
+        if "resize_window_enabled" in values:
+            self._resize_check.setChecked(bool(values["resize_window_enabled"]))
+        if "resize_window_width" in values:
+            self._resize_width.setValue(int(values["resize_window_width"]))
+        self._sync_resize_controls()
 
     def _keep_range(self, min_key: str, max_key: str, which: str, value: int) -> None:
         low = value if which == "min" else int(self._edits[min_key].value())
@@ -298,7 +371,8 @@ class CycleFlowChart(QWidget):
         back_y = 2234
         shot_left = a(*n[1][2:], "left")
         # 主路
-        self._arrow(painter, [a(*n[0][2:], "bottom"), a(*n[1][2:], "top")])
+        self._arrow(painter, [a(*n[0][2:], "bottom"), a(*n[26][2:], "top")])
+        self._arrow(painter, [a(*n[26][2:], "bottom"), a(*n[1][2:], "top")])
         self._arrow(painter, [a(*n[1][2:], "bottom"), a(*n[2][2:], "top")])
         self._arrow(painter, [a(*n[2][2:], "bottom"), a(*n[9][2:], "top")])
         self._arrow(painter, [a(*n[9][2:], "bottom"), a(*n[10][2:], "top")])
@@ -580,7 +654,10 @@ class FlowView(QGraphicsView):
         self._chart.apply_timing(saved)
 
     def reset_timing(self) -> None:
-        self._chart.apply_timing(flow_timing_defaults())
+        defaults = flow_timing_defaults()
+        defaults["resize_window_enabled"] = True
+        defaults["resize_window_width"] = DEFAULT_GAME_WINDOW_WIDTH
+        self._chart.apply_timing(defaults)
 
     def apply_extreme_timing(self) -> None:
         self._chart.apply_timing(flow_timing_extreme())

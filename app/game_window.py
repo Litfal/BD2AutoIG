@@ -23,6 +23,9 @@ INPUT_MOUSE = 0
 MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
 SW_RESTORE = 9
+SWP_NOMOVE = 0x0002
+SWP_NOZORDER = 0x0004
+SWP_NOACTIVATE = 0x0010
 VK_F8 = 0x77
 WM_HOTKEY = 0x0312
 MOD_NOREPEAT = 0x4000
@@ -56,6 +59,18 @@ user32.SendInput.argtypes = (wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int)
 user32.SendInput.restype = wintypes.UINT
 user32.SetCursorPos.argtypes = (ctypes.c_int, ctypes.c_int)
 user32.SetCursorPos.restype = wintypes.BOOL
+user32.IsZoomed.argtypes = (wintypes.HWND,)
+user32.IsZoomed.restype = wintypes.BOOL
+user32.SetWindowPos.argtypes = (
+    wintypes.HWND,
+    wintypes.HWND,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    wintypes.UINT,
+)
+user32.SetWindowPos.restype = wintypes.BOOL
 user32.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
 user32.GetWindowThreadProcessId.restype = wintypes.DWORD
 kernel32.GetCurrentProcessId.restype = wintypes.DWORD
@@ -461,6 +476,40 @@ def client_to_screen(hwnd: int, nx: float, ny: float) -> tuple[int, int]:
     )
     user32.ClientToScreen(hwnd, ctypes.byref(point))
     return int(point.x), int(point.y)
+
+
+def client_size(hwnd: int) -> tuple[int, int]:
+    """返回游戏客户区当前宽高（像素）。"""
+    return _client_size(hwnd)
+
+
+def is_client_size_close(hwnd: int, target_w: int, target_h: int, tolerance: int = 2) -> bool:
+    """检查客户区尺寸是否已落入目标尺寸允许误差范围内。"""
+    width, height = _client_size(hwnd)
+    return abs(width - target_w) <= tolerance and abs(height - target_h) <= tolerance
+
+
+def resize_client_window(hwnd: int, target_w: int, target_h: int) -> bool:
+    """按目标客户区尺寸调整游戏窗口外框大小（保持左上角位置不变）。"""
+    if not user32.IsWindow(hwnd):
+        return False
+    if user32.IsIconic(hwnd) or user32.IsZoomed(hwnd):
+        user32.ShowWindow(hwnd, SW_RESTORE)
+    win_w, win_h = _window_size(hwnd)
+    cli_w, cli_h = _client_size(hwnd)
+    outer_w = max(1, target_w + max(0, win_w - cli_w))
+    outer_h = max(1, target_h + max(0, win_h - cli_h))
+    return bool(
+        user32.SetWindowPos(
+            hwnd,
+            0,
+            0,
+            0,
+            outer_w,
+            outer_h,
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+        )
+    )
 
 
 def focus_window(hwnd: int) -> bool:

@@ -8,8 +8,20 @@ from pathlib import Path
 from .jsonutil import read_json, write_json
 from .paths import CALIBRATION_PATH, CONFIG_PATH
 
+MIN_GAME_WINDOW_WIDTH = 576
+MAX_GAME_WINDOW_WIDTH = 3840
+DEFAULT_GAME_WINDOW_WIDTH = 640
+WINDOW_RESIZE_SETTLE_MS = 500
+
+
+def calc_16_9_height(width: int) -> int:
+    return max(1, int(round(width * 9 / 16)))
+
+
 _USER_DEFAULTS = {
     "window_title_keywords": ["BrownDust", "棕色尘埃"],
+    "resize_window_enabled": True,
+    "resize_window_width": DEFAULT_GAME_WINDOW_WIDTH,
     "min_effective_5star": 4,
     "sound_enabled": True,
     "collect_mode": False,
@@ -188,6 +200,13 @@ def _normalize_user(data: dict) -> dict:
     data["stats_flush_interval"] = clamp_count(data.get("stats_flush_interval"), 0, 10000, 100)
     data["wanted_sort_by"] = data.get("wanted_sort_by") if data.get("wanted_sort_by") in {"default", "plus"} else "default"
     data["wanted_sort_asc"] = bool(data.get("wanted_sort_asc", True))
+    data["resize_window_enabled"] = bool(data.get("resize_window_enabled", True))
+    data["resize_window_width"] = clamp_count(
+        data.get("resize_window_width"),
+        MIN_GAME_WINDOW_WIDTH,
+        MAX_GAME_WINDOW_WIDTH,
+        DEFAULT_GAME_WINDOW_WIDTH,
+    )
     return {key: data[key] for key in _USER_DEFAULTS}
 
 

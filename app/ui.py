@@ -38,8 +38,11 @@ from .collection_page import (
     card_icon_fit,
 )
 from .config import (
+    DEFAULT_GAME_WINDOW_WIDTH,
     MAX_CYCLES_CEILING,
     MAX_CYCLES_FLOOR,
+    WINDOW_RESIZE_SETTLE_MS,
+    calc_16_9_height,
     clamp_max_cycles,
     load_config,
     save_config,
@@ -49,9 +52,12 @@ from .flow_dialog import FlowDialog
 from .game_window import (
     WM_HOTKEY,
     capture_window,
+    client_size,
     find_game_window,
+    is_client_size_close,
     is_stop_hotkey_down,
     register_stop_hotkey,
+    resize_client_window,
     unregister_stop_hotkey,
 )
 from .icon_image import costume_pixmap
@@ -817,6 +823,7 @@ class GachaPage(QWidget):
         self._hwnd = 0
         self._hotkey_registered = False
         self._worker: RerollWorker | None = None
+        self._pending_resize_seq = 0
         self._idle_hotkey_was_down = False
         self._idle_hotkey_timer = QTimer(self)
         self._idle_hotkey_timer.setInterval(80)
@@ -1370,7 +1377,7 @@ class GachaPage(QWidget):
         self._on_start()
 
     def _on_start(self) -> None:
-        if self._worker is not None and self._worker.running:
+        if self.running or (self._worker is not None and self._worker.running):
             return
         if not self._stop_on_cycles() and not self._stop_on_expected():
             show_alert(self, "无法开始", "至少设置一项终止条件才能开始")
@@ -1391,6 +1398,52 @@ class GachaPage(QWidget):
             return
         game, shot = found
         self._hwnd = game.hwnd
+
+        if self.cfg.get("resize_window_enabled", True):
+            target_w = int(self.cfg.get("resize_window_width", DEFAULT_GAME_WINDOW_WIDTH))
+            target_h = calc_16_9_height(target_w)
+            if not is_client_size_close(game.hwnd, target_w, target_h):
+                self._set_busy(True)
+                self._pending_resize_seq += 1
+                seq = self._pending_resize_seq
+                resize_client_window(game.hwnd, target_w, target_h)
+                self.log(
+                    f"正在调整游戏窗口大小至 {target_w}×{target_h}，"
+                    f"等待 {WINDOW_RESIZE_SETTLE_MS}ms 确认..."
+                )
+                QTimer.singleShot(
+                    WINDOW_RESIZE_SETTLE_MS,
+                    lambda s=seq, h=game.hwnd, tw=target_w, th=target_h: self._finish_resize_and_start(
+                        s, h, tw, th
+                    ),
+                )
+                return
+
+        self._begin_worker(game.hwnd, shot)
+
+    def _finish_resize_and_start(
+        self, seq: int, hwnd: int, target_w: int, target_h: int
+    ) -> None:
+        if seq != self._pending_resize_seq or not self.running:
+            return
+        if not is_client_size_close(hwnd, target_w, target_h):
+            actual_w, actual_h = client_size(hwnd)
+            self._set_busy(False)
+            msg = (
+                f"调整游戏窗口大小失败（当前 {actual_w}×{actual_h}，"
+                f"目标 {target_w}×{target_h}），已停止。请确认游戏未处于全屏或管理员权限模式。"
+            )
+            self.log(msg)
+            show_alert(self, "无法开始", msg)
+            return
+        shot = capture_window(hwnd)
+        if shot is None or shot.isNull():
+            self._set_busy(False)
+            self.log("调整窗口大小后截图失败，已停止。")
+            return
+        self._begin_worker(hwnd, shot)
+
+    def _begin_worker(self, hwnd: int, shot: QPixmap) -> None:
         max_cycles = clamp_max_cycles(self.max_cycles.value()) if self._stop_on_cycles() else 0
         self._set_busy(True)
         mode = "采集开启" if self._collect_on() else "采集关闭"
@@ -1402,7 +1455,7 @@ class GachaPage(QWidget):
         self.log(f"开始（{mode}）：{' 或 '.join(stops)}。不会点击金色「确定结果」。")
 
         worker = RerollWorker(
-            hwnd=game.hwnd,
+            hwnd=hwnd,
             initial_shot=shot.toImage(),
             cfg=self.cfg,
             catalog=self._catalog,
@@ -1426,9 +1479,12 @@ class GachaPage(QWidget):
         worker.start()
 
     def _on_stop(self) -> None:
+        self._pending_resize_seq += 1
         if self._worker is not None and self._worker.running:
             self._worker.request_stop("已停止。")
             return
+        if self.running:
+            self.log("已停止。")
         self._set_busy(False)
 
     def _cfg_int(self, key: str) -> int:
