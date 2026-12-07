@@ -10,7 +10,7 @@ from .paths import CALIBRATION_PATH, CONFIG_PATH
 
 MIN_GAME_WINDOW_WIDTH = 576
 MAX_GAME_WINDOW_WIDTH = 3840
-DEFAULT_GAME_WINDOW_WIDTH = 640
+DEFAULT_GAME_WINDOW_WIDTH = 576
 WINDOW_RESIZE_SETTLE_MS = 500
 
 
@@ -245,20 +245,20 @@ _FLOW_TIMING_EXTREME = {
     "confirm_burst_count": 3,
     "confirm_burst_interval_min_ms": 10,
     "confirm_burst_interval_max_ms": 15,
-    "skip_delay_min_ms": 200,
-    "skip_delay_max_ms": 200,
+    "skip_delay_min_ms": 150,
+    "skip_delay_max_ms": 150,
     "skip_burst_count": 5,
     "skip_burst_interval_min_ms": 10,
     "skip_burst_interval_max_ms": 15,
-    "after_skip_ms": 680,
+    "after_skip_ms": 675,
     "locate_retry_max": 2,
     "locate_retry_ms": 800,
-    "skip_hunt_max": 5,
+    "skip_hunt_max": 15,
     "extra_skip_delay_min_ms": 15,
     "extra_skip_delay_max_ms": 15,
     "extra_skip_clicks": 1,
     "extra_skip_after_ms": 0,
-    "identify_retry_max": 10,
+    "identify_retry_max": 15,
     "identify_retry_ms": 15,
 }
 
