@@ -94,7 +94,6 @@ _PYSIDE_KEEP_FILES = {
     "QtGui.pyd",
     "QtWidgets.pyd",
     "pyside6.abi3.dll",
-    "opengl32sw.dll",
 }
 _PYSIDE_KEEP_PLUGINS = {
     Path("plugins") / "platforms" / "qwindows.dll",

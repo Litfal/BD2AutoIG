@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-08
+
+### 調整與優化
+- 精簡 Release 打包體積（未壓縮減少約 27 MB）：
+  - 將 `data/logo.png` 縮小為 256×256，並保留完整視覺品質
+  - 打包時排除 `data/samples/raw/*.png`，並調整 `sync_labeled_samples()` 保留已有完整特徵索引的樣本
+  - 移除未使用的 Qt 外掛（`qjpeg.dll`、`qgif.dll`、`qmodernwindowsstyle.dll`）與軟體 OpenGL 後備程式庫（`opengl32sw.dll`）
+
 ## [1.1.5] - 2026-12-08
 
 ### 新增功能
