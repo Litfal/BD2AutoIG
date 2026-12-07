@@ -28,12 +28,15 @@ from .collection import (
     SOURCE_NORMAL,
     SOURCE_SPECIAL,
     Costume,
+    element_label,
     import_bd2db_costumes,
     load_collection,
     load_progress,
     set_owned,
+    source_label_for,
 )
 from .dialogs import show_alert
+from .i18n import tr
 from .icon_image import costume_pixmap
 
 PLUS_CHOICES = (("X", None),) + tuple((f"+{n}", n) for n in range(6))
@@ -320,12 +323,12 @@ class CostumeCard(CostumeCardFrame):
         layout.setContentsMargins(0, 4, 0, 8)
         layout.setSpacing(4)
 
-        character = QLabel(costume.character_label())
-        character.setObjectName("CostumeCharacter")
-        character.setAlignment(Qt.AlignCenter)
-        character.setWordWrap(True)
-        character.setContentsMargins(4, 0, 4, 0)
-        layout.addWidget(character)
+        self.character = QLabel(costume.character_label())
+        self.character.setObjectName("CostumeCharacter")
+        self.character.setAlignment(Qt.AlignCenter)
+        self.character.setWordWrap(True)
+        self.character.setContentsMargins(4, 0, 4, 0)
+        layout.addWidget(self.character)
 
         self.icon = FixedIcon()
         layout.addWidget(self.icon, alignment=Qt.AlignHCenter)
@@ -343,6 +346,8 @@ class CostumeCard(CostumeCardFrame):
             self.clicked.emit(self)
 
     def refresh(self) -> None:
+        self.character.setText(self.costume.character_label())
+        self.name.setText(self.costume.costume_label())
         pixmap = costume_pixmap(
             self.costume.element,
             self.costume.id,
@@ -350,7 +355,7 @@ class CostumeCard(CostumeCardFrame):
             size=111,
         )
         if pixmap is None:
-            self.icon.setText("无图")
+            self.icon.setText(tr("common.no_image"))
             self.icon.setPixmap(QPixmap())
         else:
             self.icon.setText("")
@@ -376,9 +381,9 @@ class CollectionPage(QWidget):
         layout.setSpacing(12)
 
         toolbar = QHBoxLayout()
-        heading = QLabel("服装图鉴")
-        heading.setObjectName("Heading")
-        toolbar.addWidget(heading)
+        self._heading = QLabel(tr("collection.heading"))
+        self._heading.setObjectName("Heading")
+        toolbar.addWidget(self._heading)
         self.summary = QLabel()
         self.summary.setObjectName("SummaryChip")
         self.summary.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
@@ -393,16 +398,16 @@ class CollectionPage(QWidget):
         filters.setSpacing(10)
 
         element_line = QHBoxLayout()
-        element_caption = QLabel("属性")
-        element_caption.setObjectName("FilterLabel")
-        element_line.addWidget(element_caption)
+        self._element_caption = QLabel(tr("collection.filter_element"))
+        self._element_caption.setObjectName("FilterLabel")
+        element_line.addWidget(self._element_caption)
         element_group = QWidget()
         element_row = QHBoxLayout(element_group)
         element_row.setContentsMargins(0, 0, 0, 0)
         element_row.setSpacing(6)
         self.element_buttons: dict[str, QPushButton] = {}
-        for key, label in (("all", "全部"),) + tuple(
-            (element, ELEMENT_LABELS[element]) for element in ELEMENTS
+        for key, label in (("all", tr("common.all")),) + tuple(
+            (element, element_label(element)) for element in ELEMENTS
         ):
             button = self._chip(label)
             button.clicked.connect(lambda checked, value=key: self._set_element(value))
@@ -411,28 +416,28 @@ class CollectionPage(QWidget):
         self.element_buttons["all"].setChecked(True)
         element_line.addWidget(element_group)
         element_line.addStretch()
-        import_btn = self._chip("导入 BD2DB")
-        import_btn.setCheckable(False)
-        import_btn.setAutoExclusive(False)
-        import_btn.clicked.connect(self._import_bd2db)
-        element_line.addWidget(import_btn)
-        refresh_btn = self._chip("刷新")
-        refresh_btn.setCheckable(False)
-        refresh_btn.setAutoExclusive(False)
-        refresh_btn.clicked.connect(self.reload)
-        element_line.addWidget(refresh_btn)
+        self._import_btn = self._chip(tr("collection.btn_import_bd2db"))
+        self._import_btn.setCheckable(False)
+        self._import_btn.setAutoExclusive(False)
+        self._import_btn.clicked.connect(self._import_bd2db)
+        element_line.addWidget(self._import_btn)
+        self._refresh_btn = self._chip(tr("common.refresh"))
+        self._refresh_btn.setCheckable(False)
+        self._refresh_btn.setAutoExclusive(False)
+        self._refresh_btn.clicked.connect(self.reload)
+        element_line.addWidget(self._refresh_btn)
         filters.addLayout(element_line)
 
         plus_line = QHBoxLayout()
-        plus_caption = QLabel("加值")
-        plus_caption.setObjectName("FilterLabel")
-        plus_line.addWidget(plus_caption)
+        self._plus_caption = QLabel(tr("collection.filter_plus"))
+        self._plus_caption.setObjectName("FilterLabel")
+        plus_line.addWidget(self._plus_caption)
         plus_group = QWidget()
         plus_row = QHBoxLayout(plus_group)
         plus_row.setContentsMargins(0, 0, 0, 0)
         plus_row.setSpacing(6)
         self.plus_buttons: dict[str, QPushButton] = {}
-        for key, label in PLUS_FILTERS:
+        for key, label in (("all", tr("common.all")), ("none", "X")) + tuple((str(n), f"+{n}") for n in range(6)):
             button = self._chip(label)
             button.setMinimumWidth(40)
             button.clicked.connect(lambda checked, value=key: self._set_plus_filter(value))
@@ -444,15 +449,17 @@ class CollectionPage(QWidget):
         filters.addLayout(plus_line)
 
         source_line = QHBoxLayout()
-        source_caption = QLabel("来源")
-        source_caption.setObjectName("FilterLabel")
-        source_line.addWidget(source_caption)
+        self._source_caption = QLabel(tr("collection.filter_source"))
+        self._source_caption.setObjectName("FilterLabel")
+        source_line.addWidget(self._source_caption)
         source_group = QWidget()
         source_row = QHBoxLayout(source_group)
         source_row.setContentsMargins(0, 0, 0, 0)
         source_row.setSpacing(6)
         self.source_buttons: dict[str, QPushButton] = {}
-        for key, label in SOURCE_FILTERS:
+        for key, label in (("all", tr("common.all")), (SOURCE_NORMAL, source_label_for(SOURCE_NORMAL))) + tuple(
+            (key, source_label_for(key)) for key in SOURCE_SPECIAL
+        ):
             button = self._chip(label)
             button.clicked.connect(lambda checked, value=key: self._set_source_filter(value))
             self.source_buttons[key] = button
@@ -463,15 +470,20 @@ class CollectionPage(QWidget):
         filters.addLayout(source_line)
 
         stars_line = QHBoxLayout()
-        stars_caption = QLabel("星级")
-        stars_caption.setObjectName("FilterLabel")
-        stars_line.addWidget(stars_caption)
+        self._stars_caption = QLabel(tr("collection.filter_stars"))
+        self._stars_caption.setObjectName("FilterLabel")
+        stars_line.addWidget(self._stars_caption)
         stars_group = QWidget()
         stars_row = QHBoxLayout(stars_group)
         stars_row.setContentsMargins(0, 0, 0, 0)
         stars_row.setSpacing(6)
         self.stars_buttons: dict[str, QPushButton] = {}
-        for key, label in STAR_FILTERS:
+        for key, label in (
+            ("all", tr("common.all")),
+            ("3", tr("costume.stars", n=3)),
+            ("4", tr("costume.stars", n=4)),
+            ("5", tr("costume.stars", n=5)),
+        ):
             button = self._chip(label)
             button.clicked.connect(lambda checked, value=key: self._set_stars_filter(value))
             self.stars_buttons[key] = button
@@ -482,7 +494,7 @@ class CollectionPage(QWidget):
         filters.addLayout(stars_line)
         layout.addWidget(filter_card)
 
-        self.hint = QLabel("还没有从图标库读到服装。请确认 data/avatars/{属性}/ 下有图片。")
+        self.hint = QLabel(tr("collection.empty_catalog"))
         self.hint.setObjectName("Hint")
         self.hint.setAlignment(Qt.AlignCenter)
         self.hint.setWordWrap(True)
@@ -516,20 +528,47 @@ class CollectionPage(QWidget):
     def _import_bd2db(self) -> None:
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            "选择 BD2DBExporter 服装文件 (bd2db-costumes_*.json)",
+            tr("collection.import_dialog_title"),
             "",
-            "JSON 文件 (*.json)",
+            tr("collection.import_dialog_filter"),
         )
         if not file_path:
             return
         try:
             result = import_bd2db_costumes(Path(file_path))
         except Exception as exc:
-            show_alert(self, "导入失败", str(exc))
+            show_alert(self, tr("collection.import_fail_title"), str(exc))
             return
 
         self.reload()
         Bd2dbImportDialog(result, self).exec()
+
+    def retranslate_ui(self) -> None:
+        self._heading.setText(tr("collection.heading"))
+        self._element_caption.setText(tr("collection.filter_element"))
+        self._plus_caption.setText(tr("collection.filter_plus"))
+        self._source_caption.setText(tr("collection.filter_source"))
+        self._stars_caption.setText(tr("collection.filter_stars"))
+        self._import_btn.setText(tr("collection.btn_import_bd2db"))
+        self._refresh_btn.setText(tr("common.refresh"))
+        self.element_buttons["all"].setText(tr("common.all"))
+        for element in ELEMENTS:
+            self.element_buttons[element].setText(element_label(element))
+        self.plus_buttons["all"].setText(tr("common.all"))
+        self.source_buttons["all"].setText(tr("common.all"))
+        self.source_buttons[SOURCE_NORMAL].setText(source_label_for(SOURCE_NORMAL))
+        for key in SOURCE_SPECIAL:
+            self.source_buttons[key].setText(source_label_for(key))
+        self.stars_buttons["all"].setText(tr("common.all"))
+        for n in (3, 4, 5):
+            self.stars_buttons[str(n)].setText(tr("costume.stars", n=n))
+        self._refresh_summary()
+        if not self.costumes:
+            self.hint.setText(tr("collection.empty_catalog"))
+        elif not self._visible():
+            self.hint.setText(tr("collection.empty_filter"))
+        for card in self.cards:
+            card.refresh()
 
     def _set_element(self, value: str) -> None:
         self.element_filter = value
@@ -575,13 +614,13 @@ class CollectionPage(QWidget):
 
         visible = self._visible()
         owned = sum(1 for item in self.costumes if item.plus is not None)
-        self.summary.setText(f"已持有 {owned} / {len(self.costumes)}")
+        self.summary.setText(tr("collection.summary", owned=owned, total=len(self.costumes)))
         empty = not self.costumes or not visible
         self.hint.setVisible(not self.costumes)
         self.scroll.setVisible(bool(self.costumes))
 
         if empty and self.costumes:
-            self.hint.setText("当前筛选下没有服装。")
+            self.hint.setText(tr("collection.empty_filter"))
             self.hint.setVisible(True)
             self.flow.invalidate()
             self.flow_host.sync_height()
@@ -619,4 +658,4 @@ class CollectionPage(QWidget):
 
     def _refresh_summary(self) -> None:
         owned = sum(1 for item in self.costumes if item.plus is not None)
-        self.summary.setText(f"已持有 {owned} / {len(self.costumes)}")
+        self.summary.setText(tr("collection.summary", owned=owned, total=len(self.costumes)))

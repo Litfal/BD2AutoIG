@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from .collection import Bd2dbImportChange, Bd2dbImportResult, Costume
+from .i18n import tr
 from .icon_image import costume_pixmap
 from .wanted import (
     WANT_ACCEPT,
@@ -27,9 +28,9 @@ from .wanted import (
 )
 
 _WANT_OPTIONS = (
-    (WANT_STAR, "⭐", "非常想要"),
-    (WANT_ACCEPT, "⭕", "想要"),
-    (WANT_REJECT, "❌", "不要"),
+    (WANT_STAR, "⭐", "bd2db.want_star"),
+    (WANT_ACCEPT, "⭕", "bd2db.want_accept"),
+    (WANT_REJECT, "❌", "bd2db.want_reject"),
 )
 
 
@@ -38,7 +39,7 @@ class Bd2dbImportDialog(QDialog):
 
     def __init__(self, result: Bd2dbImportResult, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("BD2DB 导入结果")
+        self.setWindowTitle(tr("bd2db.title"))
         self.setMinimumWidth(580)
         self.resize(680, 620)
         self._wanted = load_wanted()
@@ -63,7 +64,7 @@ class Bd2dbImportDialog(QDialog):
             for change in result.changes:
                 body_layout.addWidget(self._build_change_row(change))
         else:
-            empty = QLabel("本次导入没有持有或突破数变动的服装。")
+            empty = QLabel(tr("bd2db.no_changes"))
             empty.setObjectName("Hint")
             empty.setAlignment(Qt.AlignCenter)
             empty.setContentsMargins(12, 24, 12, 24)
@@ -72,14 +73,14 @@ class Bd2dbImportDialog(QDialog):
         if result.not_in_catalog:
             body_layout.addWidget(
                 self._build_text_section(
-                    f"图鉴尚未收录（已跳过 {len(result.not_in_catalog)} 件）",
+                    tr("bd2db.not_in_catalog", count=len(result.not_in_catalog)),
                     "\n".join(result.not_in_catalog),
                 )
             )
         if result.unmapped_ids:
             body_layout.addWidget(
                 self._build_text_section(
-                    f"未知服装 ID（需要更新对照表，共 {len(result.unmapped_ids)} 个）",
+                    tr("bd2db.unmapped", count=len(result.unmapped_ids)),
                     ", ".join(result.unmapped_ids),
                 )
             )
@@ -90,7 +91,7 @@ class Bd2dbImportDialog(QDialog):
 
         footer = QHBoxLayout()
         footer.addStretch()
-        close_btn = QPushButton("关闭")
+        close_btn = QPushButton(tr("common.close"))
         close_btn.setObjectName("Action")
         close_btn.setCursor(Qt.PointingHandCursor)
         close_btn.setMinimumWidth(88)
@@ -107,17 +108,22 @@ class Bd2dbImportDialog(QDialog):
         box.setSpacing(4)
 
         upgrade_count = max(0, result.updated - result.newly_owned)
-        headline = QLabel(f"文件内共 {result.total_in_file} 件服装，成功匹配 {result.matched} 件。")
+        headline = QLabel(tr("bd2db.headline", total=result.total_in_file, matched=result.matched))
         headline.setObjectName("DialogTitle")
         box.addWidget(headline)
 
         counts = QLabel(
-            f"新增持有：{result.newly_owned} 件｜突破变更：{upgrade_count} 件｜未变化：{result.unchanged} 件"
+            tr(
+                "bd2db.counts",
+                newly_owned=result.newly_owned,
+                upgrades=upgrade_count,
+                unchanged=result.unchanged,
+            )
         )
         counts.setObjectName("Muted")
         box.addWidget(counts)
 
-        legend = QLabel("⭐：非常想要    ⭕：想要    ❌：不要（仅 5 星常驻可设置，点击立即保存）")
+        legend = QLabel(tr("bd2db.legend"))
         legend.setObjectName("Muted")
         box.addWidget(legend)
         return card
@@ -135,7 +141,7 @@ class Bd2dbImportDialog(QDialog):
         thumb.setAlignment(Qt.AlignCenter)
         pixmap = costume_pixmap(costume.element, costume.id, change.new_plus, size=48)
         if pixmap is None:
-            thumb.setText("无图")
+            thumb.setText(tr("common.no_image"))
             thumb.setObjectName("Muted")
         else:
             thumb.setPixmap(pixmap)
@@ -145,13 +151,13 @@ class Bd2dbImportDialog(QDialog):
         info.setContentsMargins(0, 0, 0, 0)
         info.setSpacing(2)
 
-        suffix = "（已满破）" if change.new_plus == 5 else ""
+        suffix = tr("bd2db.maxed") if change.new_plus == 5 else ""
         title = QLabel(f"{costume.display_name()}{suffix}")
         info.addWidget(title)
 
         delta_text = f"{change.prev_label()} → +{change.new_plus}"
         if change.prev_plus is None:
-            delta_text = f"新增：{delta_text}"
+            delta_text = tr("bd2db.new_prefix", delta=delta_text)
         delta = QLabel(delta_text)
         delta.setObjectName("Muted")
         info.addWidget(delta)
@@ -162,12 +168,12 @@ class Bd2dbImportDialog(QDialog):
             current = resolve_wanted(costume, self._wanted)
             group = QButtonGroup(row)
             group.setExclusive(True)
-            for status, symbol, tip in _WANT_OPTIONS:
+            for status, symbol, tip_key in _WANT_OPTIONS:
                 btn = QPushButton(symbol)
                 btn.setObjectName("Chip")
                 btn.setCheckable(True)
                 btn.setAutoExclusive(False)
-                btn.setToolTip(tip)
+                btn.setToolTip(tr(tip_key))
                 btn.setFixedWidth(38)
                 btn.setCursor(Qt.PointingHandCursor)
                 btn.setChecked(status == current)

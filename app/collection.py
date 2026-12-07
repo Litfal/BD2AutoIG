@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from .i18n import LANG_EN, LANG_ZH_TW, get_language, to_traditional_zh, tr
 from .jsonutil import read_json, write_json
 from .paths import AVATARS_DIR, BD2DB_MAP_PATH, COLLECTION_PATH, COSTUMES_PATH, DATA_DIR
 
@@ -43,6 +44,18 @@ COSTUME_FILE = re.compile(
 )
 
 
+def element_label(element: str) -> str:
+    if element in ELEMENTS:
+        return tr(f"element.{element}")
+    return element
+
+
+def source_label_for(source: str) -> str:
+    if source in SOURCE_LABELS:
+        return tr(f"source.{source}")
+    return tr(f"source.{SOURCE_NORMAL}")
+
+
 @dataclass
 class Costume:
     id: str
@@ -72,23 +85,33 @@ class Costume:
 
     def plus_label(self) -> str:
         if self.plus is None:
-            return "未持有"
+            return tr("costume.unowned")
         return f"+{self.plus}"
 
     def character_label(self) -> str:
+        lang = get_language()
+        if lang == LANG_EN:
+            return self.character_en or self.character or self.character_zh
+        if lang == LANG_ZH_TW:
+            return to_traditional_zh(self.character_zh) or self.character
         return self.character_zh or self.character
 
     def costume_label(self) -> str:
+        lang = get_language()
+        if lang == LANG_EN:
+            return self.costume_en or self.costume_zh or f"#{self.index}"
+        if lang == LANG_ZH_TW:
+            return to_traditional_zh(self.costume_zh) or f"#{self.index}"
         return self.costume_zh or f"#{self.index}"
 
     def display_name(self) -> str:
         return f"{self.character_label()} {self.costume_label()}"
 
     def source_label(self) -> str:
-        return SOURCE_LABELS.get(self.source, SOURCE_LABELS[SOURCE_NORMAL])
+        return source_label_for(self.source)
 
     def stars_label(self) -> str:
-        return f"{self.stars} 星"
+        return tr("costume.stars", n=self.stars)
 
 
 def _costume_from_row(row: dict) -> Costume | None:
@@ -267,6 +290,18 @@ def set_owned(progress: dict[str, int], costume: Costume, plus: int | None) -> d
     return updated
 
 
+def element_label(element: str) -> str:
+    if element in ELEMENTS:
+        return tr(f"element.{element}")
+    return element
+
+
+def source_label_for(source: str) -> str:
+    if source in SOURCE_LABELS:
+        return tr(f"source.{source}")
+    return tr(f"source.{SOURCE_NORMAL}")
+
+
 @dataclass
 class Bd2dbImportChange:
     """BD2DBExporter 匯入時的單筆突破變動明細。"""
@@ -277,6 +312,18 @@ class Bd2dbImportChange:
 
     def prev_label(self) -> str:
         return "未持有" if self.prev_plus is None else f"+{self.prev_plus}"
+
+
+def element_label(element: str) -> str:
+    if element in ELEMENTS:
+        return tr(f"element.{element}")
+    return element
+
+
+def source_label_for(source: str) -> str:
+    if source in SOURCE_LABELS:
+        return tr(f"source.{source}")
+    return tr(f"source.{SOURCE_NORMAL}")
 
 
 @dataclass

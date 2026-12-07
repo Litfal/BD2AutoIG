@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from .collection import Costume, ELEMENT_LABELS, load_progress, scan_catalog
+from .collection import Costume, element_label, load_progress, scan_catalog
+from .i18n import tr
 
 
 def catalog_map() -> dict[str, Costume]:
@@ -11,16 +12,18 @@ def catalog_map() -> dict[str, Costume]:
 
 def short_name(costume_id: str | None, catalog: dict[str, Costume] | None = None) -> str:
     if not costume_id:
-        return "未识别"
+        return tr("costume.unidentified")
     catalog = catalog or {}
     costume = catalog.get(costume_id)
     if costume is not None:
-        if costume.costume_zh and costume.character_zh:
-            return f"{costume.costume_zh} {costume.character_zh}"
-        return f"{ELEMENT_LABELS.get(costume.element, costume.element)}{costume.character}_{costume.index}"
+        c_label = costume.costume_label()
+        ch_label = costume.character_label()
+        if c_label and ch_label:
+            return f"{c_label} {ch_label}"
+        return f"{element_label(costume.element)}{costume.character}_{costume.index}"
     if ":" in costume_id:
         element, rest = costume_id.split(":", 1)
-        return f"{ELEMENT_LABELS.get(element, element)}{rest}"
+        return f"{element_label(element)}{rest}"
     return costume_id
 
 

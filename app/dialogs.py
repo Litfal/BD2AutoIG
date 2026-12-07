@@ -6,6 +6,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from .i18n import tr
+
 
 class ThemedDialog(QDialog):
     def __init__(
@@ -13,11 +15,12 @@ class ThemedDialog(QDialog):
         parent: QWidget | None,
         title: str,
         message: str,
-        confirm: str = "确定",
+        confirm: str | None = None,
         cancel: str | None = None,
         danger: bool = False,
     ) -> None:
         super().__init__(parent, Qt.Dialog | Qt.FramelessWindowHint)
+        confirm = confirm if confirm is not None else tr("common.ok")
         self.setObjectName("ThemedDialog")
         self.setModal(True)
         self.setWindowTitle(title)
@@ -99,23 +102,23 @@ def ask_confirm(
     *,
     danger: bool = False,
 ) -> bool:
-    dialog = ThemedDialog(parent, title, message, cancel="取消", danger=danger)
+    dialog = ThemedDialog(parent, title, message, cancel=tr("common.cancel"), danger=danger)
     return dialog.exec() == QDialog.Accepted
 
 
 def ask_sync_conflict(conflicts: list) -> bool | None:
     """询问用户冲突时保留当前文件夹(True)或本机备份(False)，取消返回 None。"""
-    lines = ["当前文件夹与本机备份（AppData）的以下文件存在差异，请选择要保留哪一份：\n"]
+    lines = [tr("sync.body")]
     for item in conflicts:
         lines.append(f"• {item.label}")
-        lines.append(f"  当前文件夹：{item.local_summary}")
-        lines.append(f"  本机备份：{item.mirror_summary}")
+        lines.append(tr("sync.local", summary=item.local_summary))
+        lines.append(tr("sync.mirror", summary=item.mirror_summary))
     dialog = ThemedDialog(
         None,
-        "检测到配置不一致",
+        tr("sync.title"),
         "\n".join(lines),
-        confirm="使用当前文件夹",
-        cancel="使用本机备份",
+        confirm=tr("sync.use_local"),
+        cancel=tr("sync.use_mirror"),
     )
     dialog.setMinimumWidth(460)
     dialog.setMaximumWidth(560)

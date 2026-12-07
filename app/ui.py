@@ -7,8 +7,8 @@ from datetime import datetime
 import math
 import re
 
-from PySide6.QtCore import QAbstractNativeEventFilter, QEvent, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QImage, QPainter, QPainterPath, QPalette, QPixmap
+from PySide6.QtCore import QAbstractNativeEventFilter, QEvent, QPoint, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QFont, QIcon, QImage, QPainter, QPainterPath, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMenu,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -61,6 +62,7 @@ from .game_window import (
     unregister_stop_hotkey,
 )
 from .icon_image import costume_pixmap
+from .i18n import LANGUAGE_OPTIONS, get_language, init_language, set_language, tr
 from .paths import SAMPLES_DIR
 from .recognize import catalog_map, format_hits, short_name, unknown_slots
 from .samples import SampleLibrary, save_last_round
@@ -113,7 +115,8 @@ def _gear_icon(size: int = 32, color: str = "#eceef2") -> QIcon:
     return QIcon(pixmap)
 
 
-_GITHUB_URL = "https://github.com/Dew4a1/BD2AutoIG"
+_GITHUB_UPSTREAM_URL = "https://github.com/Dew4a1/BD2AutoIG"
+_GITHUB_FORK_URL = "https://github.com/Litfal/BD2AutoIG"
 # GitHub invertocat。原路径末尾的圆弧已换成一段三次曲线，避免依赖 SVG 模块。
 _GITHUB_MARK = (
     "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38"
@@ -172,10 +175,48 @@ def _github_icon(size: int = 32, color: str = "#eceef2") -> QIcon:
     return QIcon(pixmap)
 
 
+def _language_icon(size: int = 32, color: str = "#eceef2") -> QIcon:
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing)
+    pen = QPen(QColor(color), max(1.4, size * 0.085), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(Qt.NoBrush)
+    margin = size * 0.14
+    diameter = size - margin * 2
+    cx = size / 2
+    cy = size / 2
+    radius = diameter / 2
+    painter.drawEllipse(margin, margin, diameter, diameter)
+    painter.drawEllipse(cx - radius * 0.45, margin, radius * 0.9, diameter)
+    painter.drawLine(margin, cy, size - margin, cy)
+    y_off = radius * 0.48
+    x_span = math.sqrt(max(0.0, radius * radius - y_off * y_off))
+    painter.drawLine(cx - x_span, cy - y_off, cx + x_span, cy - y_off)
+    painter.drawLine(cx - x_span, cy + y_off, cx + x_span, cy + y_off)
+    painter.end()
+    return QIcon(pixmap)
+
+
 STYLE = """
 QMainWindow, QDialog {
     background-color: #16181d;
     color: #eceef2;
+}
+QMenu {
+    background-color: #1e2128;
+    color: #eceef2;
+    border: 1px solid #2e323c;
+    border-radius: 6px;
+    padding: 4px;
+}
+QMenu::item {
+    padding: 6px 24px 6px 12px;
+    border-radius: 4px;
+}
+QMenu::item:selected {
+    background-color: #2a2e38;
 }
 QWidget {
     color: #eceef2;
@@ -548,7 +589,8 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.cfg = load_config()
-        self.setWindowTitle(f"无限泡影 v{VERSION}")
+        init_language(self.cfg)
+        self.setWindowTitle(tr("app.title", version=VERSION))
         self.resize(1080, 720)
         self.setMinimumSize(960, 640)
 
@@ -560,26 +602,41 @@ class MainWindow(QMainWindow):
         tabs = QTabWidget()
         self.gacha_page = GachaPage(self.cfg)
         self.collection_page = CollectionPage()
-        tabs.addTab(self.gacha_page, "抽抽乐")
-        tabs.addTab(self.collection_page, "服装收集")
+        tabs.addTab(self.gacha_page, tr("tab.gacha"))
+        tabs.addTab(self.collection_page, tr("tab.collection"))
         tabs.currentChanged.connect(self._on_tab_changed)
-        github = QPushButton()
-        github.setIcon(_github_icon())
-        github.setIconSize(QSize(16, 16))
-        github.setFixedSize(28, 28)
-        github.setCursor(Qt.PointingHandCursor)
-        github.setToolTip("GitHub")
-        github.setStyleSheet(
+
+        corner_btn_style = (
             "QPushButton { background: transparent; border: none; border-radius: 6px; padding: 0;"
             " min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px; }"
             "QPushButton:hover { background: #2a2e38; }"
             "QPushButton:pressed { background: #353a45; }"
         )
+        lang_btn = QPushButton()
+        lang_btn.setIcon(_language_icon())
+        lang_btn.setIconSize(QSize(16, 16))
+        lang_btn.setFixedSize(28, 28)
+        lang_btn.setCursor(Qt.PointingHandCursor)
+        lang_btn.setToolTip(tr("corner.lang_tip"))
+        lang_btn.setStyleSheet(corner_btn_style)
+        lang_btn.clicked.connect(self._on_open_language_menu)
+        self._lang_btn = lang_btn
+
+        github = QPushButton()
+        github.setIcon(_github_icon())
+        github.setIconSize(QSize(16, 16))
+        github.setFixedSize(28, 28)
+        github.setCursor(Qt.PointingHandCursor)
+        github.setToolTip(tr("corner.github_tip"))
+        github.setStyleSheet(corner_btn_style)
         github.clicked.connect(self._on_open_github)
+        self._github_btn = github
+
         corner = QWidget()
         corner_row = QHBoxLayout(corner)
         corner_row.setContentsMargins(0, 0, 8, 6)
-        corner_row.setSpacing(0)
+        corner_row.setSpacing(4)
+        corner_row.addWidget(lang_btn)
         corner_row.addWidget(github)
         tabs.setCornerWidget(corner, Qt.TopRightCorner)
         layout.addWidget(tabs)
@@ -597,16 +654,53 @@ class MainWindow(QMainWindow):
         )
         self.gacha_page.set_hotkey_registered(self._hotkey_registered)
         if not self._hotkey_registered:
-            self.gacha_page.log("提示：系统全局 F8 热键注册失败（可能被其他程序占用），已自动启用轮询回退。")
+            self.gacha_page.log(tr("hotkey.fallback_tip"))
+
+    def _on_open_language_menu(self) -> None:
+        menu = QMenu(self)
+        current = get_language()
+        for code, label in LANGUAGE_OPTIONS:
+            action = QAction(label, menu)
+            action.setCheckable(True)
+            action.setChecked(code == current)
+            action.triggered.connect(lambda _checked, target=code: self._on_select_language(target))
+            menu.addAction(action)
+        pos = self._lang_btn.mapToGlobal(QPoint(0, self._lang_btn.height() + 2))
+        menu.exec(pos)
+
+    def _on_select_language(self, code: str) -> None:
+        if code == get_language() and self.cfg.get("language") == code:
+            return
+        set_language(code)
+        self.cfg = save_config({"language": code})
+        self.retranslate_ui()
+
+    def retranslate_ui(self) -> None:
+        self.setWindowTitle(tr("app.title", version=VERSION))
+        self._tabs.setTabText(self._tabs.indexOf(self.gacha_page), tr("tab.gacha"))
+        self._tabs.setTabText(self._tabs.indexOf(self.collection_page), tr("tab.collection"))
+        self._lang_btn.setToolTip(tr("corner.lang_tip"))
+        self._github_btn.setToolTip(tr("corner.github_tip"))
+        self.gacha_page.retranslate_ui()
+        self.collection_page.retranslate_ui()
 
     def _on_open_github(self) -> None:
-        QDesktopServices.openUrl(QUrl(_GITHUB_URL))
+        menu = QMenu(self)
+        for key, url in (
+            ("corner.github_upstream", _GITHUB_UPSTREAM_URL),
+            ("corner.github_fork", _GITHUB_FORK_URL),
+        ):
+            action = QAction(tr(key), menu)
+            action.triggered.connect(lambda _checked, target=url: QDesktopServices.openUrl(QUrl(target)))
+            menu.addAction(action)
+        pos = self._github_btn.mapToGlobal(QPoint(0, self._github_btn.height() + 2))
+        menu.exec(pos)
 
     def _on_tab_changed(self, index: int) -> None:
-        tab = self._tabs.tabText(index)
-        if tab == "服装收集":
+        widget = self._tabs.widget(index)
+        if widget is self.collection_page:
             self.collection_page.reload()
-        elif tab == "抽抽乐":
+        elif widget is self.gacha_page:
             self.gacha_page._refresh_eval_inputs()
 
     def closeEvent(self, event) -> None:
@@ -628,7 +722,7 @@ class ScreenshotView(QLabel):
         self.setAlignment(Qt.AlignCenter)
         self.setMinimumHeight(48)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.setText("先停在抽取结果页，再点「开始」")
+        self.setText(tr("gacha.shot_placeholder"))
         self._source: QPixmap | None = None
 
     def set_shot(self, pixmap: QPixmap) -> None:
@@ -638,7 +732,11 @@ class ScreenshotView(QLabel):
     def clear_shot(self) -> None:
         self._source = None
         self.setPixmap(QPixmap())
-        self.setText("先停在抽取结果页，再点「开始」")
+        self.setText(tr("gacha.shot_placeholder"))
+
+    def retranslate_ui(self) -> None:
+        if self._source is None or self._source.isNull():
+            self.setText(tr("gacha.shot_placeholder"))
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -713,7 +811,7 @@ class ResultSlotCard(CostumeCardFrame):
         self.icon.setPixmap(QPixmap())
         self.icon.setText("?")
         self.icon.setTextColor("#ffb020")
-        self.name.setText("未识别")
+        self.name.setText(tr("costume.unidentified"))
         self.badge.hide()
 
     def set_costume(self, costume: Costume, status: str) -> None:
@@ -721,7 +819,7 @@ class ResultSlotCard(CostumeCardFrame):
         pixmap = costume_pixmap(costume.element, costume.id, costume.plus, size=111)
         if pixmap is None:
             self.icon.setPixmap(QPixmap())
-            self.icon.setText("无图")
+            self.icon.setText(tr("common.no_image"))
             self.icon.setTextColor("#eceef2")
         else:
             self.icon.setText("")
@@ -745,6 +843,7 @@ class SlotStrip(QWidget):
         layout.setSpacing(self._GAP)
         layout.addStretch(1)
         self._cards: list[ResultSlotCard] = []
+        self._last_results: tuple[list[str | None], dict[str, Costume]] | None = None
         for index in range(self._COUNT):
             card = ResultSlotCard(str(index + 1))
             layout.addWidget(card)
@@ -791,6 +890,7 @@ class SlotStrip(QWidget):
         catalog: dict[str, Costume] | None = None,
     ) -> None:
         catalog = catalog or {}
+        self._last_results = (list(costume_ids), catalog)
         progress = load_progress()
         mapping = load_wanted()
         for index, card in enumerate(self._cards):
@@ -800,7 +900,7 @@ class SlotStrip(QWidget):
                 continue
             costume = catalog.get(costume_id)
             if costume is None:
-                card.set_empty("无图")
+                card.set_empty(tr("common.no_image"))
                 card.name.setText(costume_id.split(":")[-1])
                 continue
             costume.plus = progress.get(costume.key)
@@ -808,9 +908,14 @@ class SlotStrip(QWidget):
         self._fit_cards()
 
     def clear_results(self) -> None:
+        self._last_results = None
         for index, card in enumerate(self._cards):
             card.set_empty(str(index + 1))
         self._fit_cards()
+
+    def retranslate_ui(self) -> None:
+        if self._last_results is not None:
+            self.set_results(*self._last_results)
 
 
 class GachaPage(QWidget):
@@ -836,19 +941,16 @@ class GachaPage(QWidget):
         self.stats_page = StatsPage()
         self.stats_changed.connect(self._on_stats_changed)
 
+        self._window_connected = False
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(12)
         layout.addWidget(self._build_controls())
         layout.addWidget(self._build_right(), stretch=1)
-        self.log(
-            "请先手动抽一次，停在十连结果页，再点「开始」。"
-            "每轮都会识别；勾选的终止条件满足任一就会停下。不会点击金色「确定结果」。"
-        )
+        self.log(tr("gacha.log_init"))
         if self.library.removed_on_load:
             self.log(
-                f"已按新去重合并光效重复样本 {self.library.removed_on_load} 张，"
-                f"现有独特样本 {self.library.count}。"
+                tr("gacha.log_dedup", removed=self.library.removed_on_load, count=self.library.count)
             )
 
     def _build_controls(self) -> QFrame:
@@ -859,15 +961,16 @@ class GachaPage(QWidget):
         box.setContentsMargins(16, 10, 16, 16)
         box.setSpacing(10)
 
-        heading = QLabel("设置")
-        heading.setObjectName("Heading")
-        heading.setFixedHeight(28)
-        heading.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
-        box.addWidget(heading)
+        self._settings_heading = QLabel(tr("gacha.settings_heading"))
+        self._settings_heading.setObjectName("Heading")
+        self._settings_heading.setFixedHeight(28)
+        self._settings_heading.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
+        box.addWidget(self._settings_heading)
 
         flow_row = QHBoxLayout()
         flow_row.setSpacing(8)
-        flow_row.addWidget(self._field_label("操作参数"))
+        self._flow_label = self._field_label(tr("gacha.flow_label"))
+        flow_row.addWidget(self._flow_label)
         self.flow_btn = QPushButton()
         self.flow_btn.setIcon(_gear_icon())
         self.flow_btn.setIconSize(QSize(14, 14))
@@ -878,7 +981,7 @@ class GachaPage(QWidget):
             "QPushButton:hover { background: #404652; }"
             "QPushButton:disabled { background: #2e323c; border-color: #2e323c; }"
         )
-        self.flow_btn.setToolTip("参数设置")
+        self.flow_btn.setToolTip(tr("gacha.flow_tip"))
         self.flow_btn.setCursor(Qt.PointingHandCursor)
         self.flow_btn.clicked.connect(self._on_open_flow)
         flow_row.addWidget(self.flow_btn)
@@ -886,15 +989,15 @@ class GachaPage(QWidget):
         box.addLayout(flow_row)
         box.addWidget(self._settings_divider())
 
-        stop_heading = self._field_label("终止条件")
-        box.addWidget(stop_heading)
+        self._stop_heading = self._field_label(tr("gacha.stop_heading"))
+        box.addWidget(self._stop_heading)
 
         cycles_wrap = QWidget()
         cycles_wrap.setFixedHeight(28)
         cycles_row = QHBoxLayout(cycles_wrap)
         cycles_row.setContentsMargins(0, 0, 0, 0)
         cycles_row.setSpacing(8)
-        self.stop_cycles_box = QCheckBox("达到循环次数")
+        self.stop_cycles_box = QCheckBox(tr("gacha.stop_cycles"))
         self.stop_cycles_box.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
         self.stop_cycles_box.setChecked(bool(self.cfg.get("stop_on_cycles", False)))
         self.stop_cycles_box.toggled.connect(self._on_stop_cycles_toggled)
@@ -914,11 +1017,11 @@ class GachaPage(QWidget):
         expected_row = QHBoxLayout(expected_wrap)
         expected_row.setContentsMargins(0, 0, 0, 0)
         expected_row.setSpacing(8)
-        self.stop_expected_box = QCheckBox("达到预期结果")
+        self.stop_expected_box = QCheckBox(tr("gacha.stop_expected"))
         self.stop_expected_box.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
         self.stop_expected_box.setChecked(bool(self.cfg.get("stop_on_expected", False)))
         self.stop_expected_box.toggled.connect(self._on_stop_expected_toggled)
-        self.wanted_btn = QPushButton("预期结果设置")
+        self.wanted_btn = QPushButton(tr("gacha.btn_expected_settings"))
         self.wanted_btn.setObjectName("Compact")
         self.wanted_btn.setFixedHeight(28)
         self.wanted_btn.clicked.connect(self._on_open_wanted)
@@ -930,11 +1033,11 @@ class GachaPage(QWidget):
         box.addWidget(self._settings_divider())
 
         toggle_row = QHBoxLayout()
-        self.sound_box = QCheckBox("声音提醒")
+        self.sound_box = QCheckBox(tr("gacha.sound_cb"))
         self.sound_box.setObjectName("SettingsItem")
         self.sound_box.setChecked(bool(self.cfg.get("sound_enabled", True)))
         self.sound_box.toggled.connect(lambda on: self._save_cfg({"sound_enabled": on}))
-        self.collect_box = QCheckBox("采集模式")
+        self.collect_box = QCheckBox(tr("gacha.collect_cb"))
         self.collect_box.setObjectName("SettingsItem")
         self.collect_box.setChecked(bool(self.cfg.get("collect_mode", False)))
         self.collect_box.toggled.connect(lambda on: self._save_cfg({"collect_mode": on}))
@@ -945,11 +1048,11 @@ class GachaPage(QWidget):
 
         actions = QHBoxLayout()
         actions.setSpacing(8)
-        self.start_btn = QPushButton("开始")
+        self.start_btn = QPushButton(tr("gacha.btn_start"))
         self.start_btn.setObjectName("Action")
         self.start_btn.setFixedHeight(28)
         self.start_btn.clicked.connect(self._on_start_or_stop)
-        self.locate_btn = QPushButton("测试")
+        self.locate_btn = QPushButton(tr("gacha.btn_locate"))
         self.locate_btn.setObjectName("Secondary")
         self.locate_btn.setFixedHeight(28)
         self.locate_btn.clicked.connect(self._on_locate)
@@ -965,9 +1068,9 @@ class GachaPage(QWidget):
         self._set_window_state(False)
         box.addWidget(self._settings_divider())
 
-        hint_heading = QLabel("说明")
-        hint_heading.setObjectName("Heading")
-        box.addWidget(hint_heading)
+        self._hint_heading = QLabel(tr("gacha.hint_heading"))
+        self._hint_heading.setObjectName("Heading")
+        box.addWidget(self._hint_heading)
 
         hint_box = QFrame()
         hint_box.setObjectName("HintBox")
@@ -976,24 +1079,12 @@ class GachaPage(QWidget):
         hint_inner.setContentsMargins(10, 8, 6, 8)
         hint_inner.setSpacing(6)
 
-        hint_lines = [
-            f"1. 开始 / 立即停止快捷键：{self.cfg.get('stop_hotkey', 'F8')}",
-            "2. 请手动进入到游戏的无限抽抽乐的抽取结果页面再点击“开始”或“测试”",
-            "3. 至少设置一种终止条件才能开始循环抽取。如果两项都设置，满足任意一个条件便会停止；",
-            "4. 建议正式开启循环抽取前先进行“测试”，应用会尝试定位游戏窗口、截图并识别服装，确认应用能正确工作后再开始；",
-            "5. 采集模式下碰到了无法识别的服装，不会中断循环抽取。",
-        ]
-        hint = QLabel(
-            "".join(
-                f'<p style="margin:0 0 8px 0; line-height:150%;">{line}</p>'
-                for line in hint_lines
-            )
-        )
-        hint.setObjectName("Hint")
-        hint.setTextFormat(Qt.RichText)
-        hint.setWordWrap(True)
-        hint.setAlignment(Qt.AlignTop | Qt.AlignLeft)
-        hint.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
+        self._hint_label = QLabel(self._hint_html())
+        self._hint_label.setObjectName("Hint")
+        self._hint_label.setTextFormat(Qt.RichText)
+        self._hint_label.setWordWrap(True)
+        self._hint_label.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        self._hint_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
         scroll = HintScroll()
         scroll.setObjectName("HintScroll")
         scroll.setWidgetResizable(True)
@@ -1001,13 +1092,13 @@ class GachaPage(QWidget):
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.viewport().setAutoFillBackground(False)
-        scroll.setWidget(hint)
+        scroll.setWidget(self._hint_label)
         hint_inner.addWidget(scroll, stretch=1)
         box.addWidget(hint_box, stretch=1)
         self.sample_label = QLabel(self._sample_summary())
         self.sample_label.setObjectName("Muted")
         box.addWidget(self.sample_label)
-        self.open_samples_btn = QPushButton("打开样本文件夹")
+        self.open_samples_btn = QPushButton(tr("gacha.btn_open_samples"))
         self.open_samples_btn.setObjectName("Secondary")
         self.open_samples_btn.setFixedHeight(28)
         self.open_samples_btn.clicked.connect(self._on_open_samples)
@@ -1039,24 +1130,24 @@ class GachaPage(QWidget):
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(8)
-        self.preview_title = QLabel("抽取结果")
+        self.preview_title = QLabel(tr("gacha.preview_result"))
         self.preview_title.setObjectName("Heading")
         self.preview_title.setFixedHeight(28)
         self.preview_title.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
         header.addWidget(self.preview_title)
-        self.reset_stats_btn = QPushButton("重置")
+        self.reset_stats_btn = QPushButton(tr("gacha.btn_reset_stats"))
         self.reset_stats_btn.setObjectName("Secondary")
         self.reset_stats_btn.setFixedHeight(28)
         self.reset_stats_btn.clicked.connect(self.stats_page.reset)
         self.reset_stats_btn.hide()
         header.addWidget(self.reset_stats_btn)
         header.addStretch()
-        self.shot_btn = QPushButton("截图")
+        self.shot_btn = QPushButton(tr("gacha.btn_shot"))
         self.shot_btn.setObjectName("Chip")
         self.shot_btn.setCheckable(True)
         self.shot_btn.setChecked(True)
         self.shot_btn.setFixedHeight(28)
-        self.stats_btn = QPushButton("统计")
+        self.stats_btn = QPushButton(tr("gacha.btn_stats"))
         self.stats_btn.setObjectName("Chip")
         self.stats_btn.setCheckable(True)
         self.stats_btn.setFixedHeight(28)
@@ -1086,9 +1177,9 @@ class GachaPage(QWidget):
         log_card.setMinimumHeight(120)
         log_box = QVBoxLayout(log_card)
         log_box.setContentsMargins(16, 16, 16, 16)
-        log_title = QLabel("日志")
-        log_title.setObjectName("Heading")
-        log_box.addWidget(log_title)
+        self._log_title = QLabel(tr("gacha.log_heading"))
+        self._log_title.setObjectName("Heading")
+        log_box.addWidget(self._log_title)
         self.log_box = QPlainTextEdit()
         self.log_box.setReadOnly(True)
         self.log_box.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -1116,11 +1207,51 @@ class GachaPage(QWidget):
         strip = max(self.slot_strip.height(), self.slot_strip.sizeHint().height())
         self.preview_card.setMinimumHeight(margins + header + gaps + shot_min + strip)
 
+    def _hint_html(self) -> str:
+        hint_lines = [
+            tr("gacha.hint_1", hotkey=self.cfg.get("stop_hotkey", "F8")),
+            tr("gacha.hint_2"),
+            tr("gacha.hint_3"),
+            tr("gacha.hint_4"),
+            tr("gacha.hint_5"),
+        ]
+        return "".join(
+            f'<p style="margin:0 0 8px 0; line-height:150%;">{line}</p>'
+            for line in hint_lines
+        )
+
+    def retranslate_ui(self) -> None:
+        self._settings_heading.setText(tr("gacha.settings_heading"))
+        self._flow_label.setText(tr("gacha.flow_label"))
+        self.flow_btn.setToolTip(tr("gacha.flow_tip"))
+        self._stop_heading.setText(tr("gacha.stop_heading"))
+        self.stop_cycles_box.setText(tr("gacha.stop_cycles"))
+        self.stop_expected_box.setText(tr("gacha.stop_expected"))
+        self.wanted_btn.setText(tr("gacha.btn_expected_settings"))
+        self.sound_box.setText(tr("gacha.sound_cb"))
+        self.collect_box.setText(tr("gacha.collect_cb"))
+        self.start_btn.setText(tr("gacha.btn_stop") if self.running else tr("gacha.btn_start"))
+        self.locate_btn.setText(tr("gacha.btn_locate"))
+        self._set_window_state(self._window_connected)
+        self._hint_heading.setText(tr("gacha.hint_heading"))
+        self._hint_label.setText(self._hint_html())
+        self._refresh_sample_label()
+        self.open_samples_btn.setText(tr("gacha.btn_open_samples"))
+        index = self.right_stack.currentIndex()
+        self.preview_title.setText(tr("gacha.preview_result") if index == 0 else tr("gacha.preview_stats"))
+        self.reset_stats_btn.setText(tr("gacha.btn_reset_stats"))
+        self.shot_btn.setText(tr("gacha.btn_shot"))
+        self.stats_btn.setText(tr("gacha.btn_stats"))
+        self._log_title.setText(tr("gacha.log_heading"))
+        self.preview.retranslate_ui()
+        self.slot_strip.retranslate_ui()
+        self.stats_page.retranslate_ui()
+
     def _show_right_pane(self, index: int) -> None:
         self.right_stack.setCurrentIndex(index)
         self.shot_btn.setChecked(index == 0)
         self.stats_btn.setChecked(index == 1)
-        self.preview_title.setText("抽取结果" if index == 0 else "数据统计")
+        self.preview_title.setText(tr("gacha.preview_result") if index == 0 else tr("gacha.preview_stats"))
         self.reset_stats_btn.setVisible(index == 1)
         if index == 1:
             self.stats_page.refresh()
@@ -1130,10 +1261,11 @@ class GachaPage(QWidget):
         self.log_box.appendPlainText(f"[{stamp}] {message}")
 
     def _set_window_state(self, connected: bool) -> None:
+        self._window_connected = connected
         color = "#3ecf7a" if connected else "#e24b4b"
-        label = "已连接" if connected else "未连接"
+        label = tr("gacha.window_connected") if connected else tr("gacha.window_disconnected")
         self.window_state.setText(
-            f'<span style="color:#eceef2;">游戏窗口：</span>'
+            f'<span style="color:#eceef2;">{tr("gacha.window_prefix")}</span>'
             f'<span style="color:{color};">●</span>'
             f'<span style="color:#eceef2;"> {label}</span>'
         )
@@ -1145,24 +1277,20 @@ class GachaPage(QWidget):
             self._set_window_state(False)
             self.preview.clear_shot()
             self.slot_strip.clear_results()
-            self.log(
-                "未找到游戏窗口。请先打开《棕色尘埃2》，保持窗口化且不要最小化。"
-                "不要把本助手窗口当成游戏；标题需类似 BrownDust II。"
-                f"关键词：{' / '.join(keywords)}"
-            )
+            self.log(tr("gacha.log_not_found", keywords=" / ".join(keywords)))
             return None
         shot = capture_window(game.hwnd)
         if shot is None or shot.isNull():
             self._set_window_state(False)
             self.preview.clear_shot()
             self.slot_strip.clear_results()
-            self.log(f"已找到窗口「{game.title}」，但截图失败。")
+            self.log(tr("gacha.log_capture_fail_win", title=game.title))
             return None
         self._set_window_state(True)
         return game, shot
 
     def _sample_summary(self) -> str:
-        return f"已存独特样本：{self.library.count}（已标注 {self.library.labeled_count}）"
+        return tr("gacha.samples_summary", total=self.library.count, labeled=self.library.labeled_count)
 
     def _refresh_sample_label(self) -> None:
         self.sample_label.setText(self._sample_summary())
@@ -1255,7 +1383,11 @@ class GachaPage(QWidget):
         star, accept, reject = count_wanted(costume_ids, self._catalog, self._wanted, self._progress)
         self.log(format_hits(costume_ids, self._catalog))
         self.log(
-            f"本轮抽中 {star + accept + reject} 个5星服装，其中 {format_wanted_counts(star, accept, reject)}"
+            tr(
+                "worker.round_hits",
+                total=star + accept + reject,
+                counts=format_wanted_counts(star, accept, reject),
+            )
         )
         return source, crops, costume_ids
 
@@ -1268,13 +1400,18 @@ class GachaPage(QWidget):
             return
         game, shot = found
         source, _crops, costume_ids = self._show_slots(shot)
-        method = "已按当前画面检测" if source == "detect" else "未稳定检测到十连，已用 16:9 居中校准"
+        method = tr("gacha.locate_detect") if source == "detect" else tr("gacha.locate_default")
         unknown = unknown_slots(costume_ids) if source == "detect" else []
-        extra = f" 未识别格子：{self._join_slots(unknown)}。" if unknown else ""
+        extra = tr("gacha.locate_unknown", slots=self._join_slots(unknown)) if unknown else ""
         self.log(
-            f"测试：{method}，在「{game.title}」标出 10 个格子"
-            f"（{shot.width()}×{shot.height()}）。不会点击「再抽一次」。"
-            f"请确认 1–10 是否套住每张卡。{extra}"
+            tr(
+                "gacha.log_locate",
+                method=method,
+                title=game.title,
+                w=shot.width(),
+                h=shot.height(),
+                extra=extra,
+            )
         )
 
     def _set_busy(self, busy: bool) -> None:
@@ -1286,10 +1423,10 @@ class GachaPage(QWidget):
         self.sound_box.setEnabled(enabled)
         self._sync_stop_widgets()
         if busy:
-            self.start_btn.setText("停止")
+            self.start_btn.setText(tr("gacha.btn_stop"))
             self.start_btn.setObjectName("Danger")
         else:
-            self.start_btn.setText("开始")
+            self.start_btn.setText(tr("gacha.btn_start"))
             self.start_btn.setObjectName("Action")
         self.start_btn.style().unpolish(self.start_btn)
         self.start_btn.style().polish(self.start_btn)
@@ -1300,7 +1437,7 @@ class GachaPage(QWidget):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(SAMPLES_DIR.resolve())))
 
     def _join_slots(self, slots: list[int]) -> str:
-        return "、".join(str(item) for item in slots)
+        return tr("common.comma").join(str(item) for item in slots)
 
     def _ensure_labels(self) -> bool:
         self.library.reload_labels()
@@ -1308,8 +1445,8 @@ class GachaPage(QWidget):
         if self.library.labeled_count:
             return True
         self._alert(
-            "无法识别",
-            "还没有已标注的样本，无法对照识别。请先在 data/samples/labels.json 补上服装 id。",
+            tr("gacha.alert_unrecognized_title"),
+            tr("gacha.alert_no_labels_msg"),
         )
         return False
 
@@ -1332,7 +1469,7 @@ class GachaPage(QWidget):
 
     def on_hotkey_toggle(self) -> None:
         if self._worker is not None and self._worker.running:
-            self._worker.request_stop("已按 F8 急停。")
+            self._worker.request_stop(tr("worker.hotkey_stopped"))
             return
         if self.running or QApplication.activeModalWidget() is not None:
             return
@@ -1341,7 +1478,7 @@ class GachaPage(QWidget):
     def shutdown(self) -> None:
         self._idle_hotkey_timer.stop()
         if self._worker is not None and self._worker.running:
-            self._worker.request_stop("已停止。")
+            self._worker.request_stop(tr("worker.stopped"))
             self._worker.join(timeout=2.0)
 
     def _on_worker_slots(self, shot: QImage, rects: list, costume_ids: list, source: str) -> None:
@@ -1380,14 +1517,14 @@ class GachaPage(QWidget):
         if self.running or (self._worker is not None and self._worker.running):
             return
         if not self._stop_on_cycles() and not self._stop_on_expected():
-            show_alert(self, "无法开始", "至少设置一项终止条件才能开始")
+            show_alert(self, tr("gacha.alert_cannot_start_title"), tr("gacha.alert_no_stop_cond"))
             return
         self.cfg = load_config()
         if self._stop_on_expected() and not has_expected_rule(self.cfg):
             show_alert(
                 self,
-                "无法开始",
-                "已勾选「达到预期结果」，但三项预期条件都未勾选。请至少勾选一项后再开始。",
+                tr("gacha.alert_cannot_start_title"),
+                tr("gacha.alert_no_expected_rule"),
             )
             return
         if not self._ensure_labels():
@@ -1408,8 +1545,7 @@ class GachaPage(QWidget):
                 seq = self._pending_resize_seq
                 resize_client_window(game.hwnd, target_w, target_h)
                 self.log(
-                    f"正在调整游戏窗口大小至 {target_w}×{target_h}，"
-                    f"等待 {WINDOW_RESIZE_SETTLE_MS}ms 确认..."
+                    tr("gacha.log_resizing", w=target_w, h=target_h, ms=WINDOW_RESIZE_SETTLE_MS)
                 )
                 QTimer.singleShot(
                     WINDOW_RESIZE_SETTLE_MS,
@@ -1429,30 +1565,33 @@ class GachaPage(QWidget):
         if not is_client_size_close(hwnd, target_w, target_h):
             actual_w, actual_h = client_size(hwnd)
             self._set_busy(False)
-            msg = (
-                f"调整游戏窗口大小失败（当前 {actual_w}×{actual_h}，"
-                f"目标 {target_w}×{target_h}），已停止。请确认游戏未处于全屏或管理员权限模式。"
+            msg = tr(
+                "gacha.log_resize_fail_detail",
+                aw=actual_w,
+                ah=actual_h,
+                tw=target_w,
+                th=target_h,
             )
             self.log(msg)
-            show_alert(self, "无法开始", msg)
+            show_alert(self, tr("gacha.alert_cannot_start_title"), msg)
             return
         shot = capture_window(hwnd)
         if shot is None or shot.isNull():
             self._set_busy(False)
-            self.log("调整窗口大小后截图失败，已停止。")
+            self.log(tr("gacha.log_capture_after_resize_fail"))
             return
         self._begin_worker(hwnd, shot)
 
     def _begin_worker(self, hwnd: int, shot: QPixmap) -> None:
         max_cycles = clamp_max_cycles(self.max_cycles.value()) if self._stop_on_cycles() else 0
         self._set_busy(True)
-        mode = "采集开启" if self._collect_on() else "采集关闭"
+        mode = tr("gacha.mode_collect_on") if self._collect_on() else tr("gacha.mode_collect_off")
         stops = []
         if self._stop_on_cycles():
-            stops.append(f"达到循环次数（最多 {max_cycles} 轮）")
+            stops.append(tr("gacha.stop_cycles_desc", n=max_cycles))
         if self._stop_on_expected():
-            stops.append("达到预期结果")
-        self.log(f"开始（{mode}）：{' 或 '.join(stops)}。不会点击金色「确定结果」。")
+            stops.append(tr("gacha.stop_expected_desc"))
+        self.log(tr("gacha.log_begin", mode=mode, stops=tr("gacha.stop_or").join(stops)))
 
         worker = RerollWorker(
             hwnd=hwnd,
@@ -1481,10 +1620,10 @@ class GachaPage(QWidget):
     def _on_stop(self) -> None:
         self._pending_resize_seq += 1
         if self._worker is not None and self._worker.running:
-            self._worker.request_stop("已停止。")
+            self._worker.request_stop(tr("worker.stopped"))
             return
         if self.running:
-            self.log("已停止。")
+            self.log(tr("worker.stopped"))
         self._set_busy(False)
 
     def _cfg_int(self, key: str) -> int:

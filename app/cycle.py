@@ -13,6 +13,7 @@ from .game_window import (
     in_forbidden_zone,
     is_stop_hotkey_down,
 )
+from .i18n import tr
 
 
 def _pair(cfg: dict, min_key: str, max_key: str) -> tuple[int, int]:
@@ -93,7 +94,7 @@ class OneCycle(QObject):
         self._hwnd = 0
         self._cfg: dict = {}
         self._queue: list[tuple[str, int, int]] = []
-        self._done_reason = "一轮点击完成，请确认已回到抽取结果页。"
+        self._done_reason = tr("worker.cycle_done")
         self._running = False
         self._held_point: tuple[str, float, float] | None = None
         self._timer = QTimer(self)
@@ -110,11 +111,11 @@ class OneCycle(QObject):
     def start(self, hwnd: int, cfg: dict) -> None:
         if self._running:
             return
-        self._begin(hwnd, cfg, main_steps(cfg), "一轮点击完成，请确认已回到抽取结果页。")
+        self._begin(hwnd, cfg, main_steps(cfg), tr("worker.cycle_done"))
 
     def skip_once(self, hwnd: int, cfg: dict) -> None:
         """结果页还没出来时，再按设置补点跳过。"""
-        self._begin(hwnd, cfg, extra_skip_steps(cfg), "已再点跳过。")
+        self._begin(hwnd, cfg, extra_skip_steps(cfg), tr("worker.extra_skip_done"))
 
     def _begin(
         self,
@@ -134,18 +135,18 @@ class OneCycle(QObject):
         self._hotkey.start()
         self._arm_next()
 
-    def stop(self, reason: str = "已停止。") -> None:
+    def stop(self, reason: str | None = None) -> None:
         if not self._running:
             return
         self._running = False
         self._queue.clear()
         self._timer.stop()
         self._hotkey.stop()
-        self.finished.emit(reason)
+        self.finished.emit(reason if reason is not None else tr("worker.stopped"))
 
     def _poll_hotkey(self) -> None:
         if self._running and is_stop_hotkey_down():
-            self.stop("已按 F8 急停。")
+            self.stop(tr("worker.hotkey_stopped"))
 
     def _arm_next(self) -> None:
         if not self._running:
@@ -166,24 +167,24 @@ class OneCycle(QObject):
         try:
             self._run_step(name)
         except Exception as exc:
-            self.stop(f"点击中断：{exc}")
+            self.stop(tr("worker.click_error", exc=exc))
             return
         self._arm_next()
 
     def _run_step(self, name: str) -> None:
         if name == "focus":
             if not focus_window(self._hwnd):
-                raise RuntimeError("无法聚焦游戏窗口")
-            self.logged.emit("已聚焦游戏窗口，开始一轮重抽。不会点击「确定结果」。")
+                raise RuntimeError(tr("worker.focus_failed"))
+            self.logged.emit(tr("worker.focused"))
             return
         if name == "reroll":
-            self._click("click_reroll", "再抽一次")
+            self._click("click_reroll", tr("worker.step_reroll"))
             return
         if name == "confirm":
-            self._click("click_dialog_confirm", "提示框「确认」")
+            self._click("click_dialog_confirm", tr("worker.step_confirm"))
             return
         if name == "skip":
-            self._click("click_skip", "跳过")
+            self._click("click_skip", tr("worker.step_skip"))
             return
 
     def _click(self, key: str, label: str) -> None:
@@ -206,7 +207,7 @@ class OneCycle(QObject):
                 if not in_forbidden_zone(nx, ny):
                     break
             else:
-                raise RuntimeError("目标落在「确定结果」区域，已取消点击")
+                raise RuntimeError(tr("worker.forbidden_zone"))
             self._held_point = (key, nx, ny)
         click_client(self._hwnd, nx, ny)
-        self.logged.emit(f"已点击「{label}」。")
+        self.logged.emit(tr("worker.clicked", label=label))

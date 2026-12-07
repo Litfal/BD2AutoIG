@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from .collection_page import CARD_ICON, CARD_SIZE, CostumeCardFrame, FixedIcon, FlowHost, FlowLayout
 from .dialogs import ask_confirm
+from .i18n import tr
 from .icon_image import costume_pixmap
 from .recognize import catalog_map
 from .stats import (
@@ -112,7 +113,7 @@ class ProbabilityChart(QWidget):
         painter.drawRect(plot)
         if not self._series:
             painter.setPen(QColor("#eceef2"))
-            painter.drawText(plot, Qt.AlignCenter, f"满 {self._start} 轮后显示概率")
+            painter.drawText(plot, Qt.AlignCenter, tr("stats.chart_need_more", n=self._start))
             return
         length = max(len(values) for values in self._series.values())
         if length <= 0:
@@ -128,7 +129,7 @@ class ProbabilityChart(QWidget):
         painter.drawText(
             QRect(-160, -12, 320, 20),
             Qt.AlignCenter,
-            "单轮抽出 X 个5星服装的概率",
+            tr("stats.chart_y_axis"),
         )
         painter.restore()
 
@@ -166,7 +167,7 @@ class ProbabilityChart(QWidget):
         gap = 16
         items: list[tuple[QColor, str, int]] = []
         for index, key in enumerate(keys):
-            text = f"抽出 {key} 个"
+            text = tr("stats.chart_legend", k=key)
             width = 14 + painter.fontMetrics().horizontalAdvance(text)
             items.append((LINE_COLORS[index % len(LINE_COLORS)], text, width))
         rows: list[tuple[list[tuple[QColor, str, int]], int]] = []
@@ -209,7 +210,7 @@ class ProbabilityChart(QWidget):
         painter.drawText(
             QRect(plot.left(), plot.bottom() + 20, plot.width(), 18),
             Qt.AlignHCenter | Qt.AlignTop,
-            "抽取轮数",
+            tr("stats.chart_x_axis"),
         )
 
 
@@ -229,7 +230,7 @@ class StatsHitCard(CostumeCardFrame):
         if pixmap is not None and not pixmap.isNull():
             icon.setPixmap(pixmap)
         else:
-            icon.setText("无图")
+            icon.setText(tr("common.no_image"))
         layout.addWidget(icon, alignment=Qt.AlignHCenter)
         times = QLabel(f"x {count}")
         times.setObjectName("CostumeName")
@@ -273,13 +274,13 @@ class HitsToggleCard(CostumeCardFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 4, 0, 8)
         layout.setSpacing(4)
-        self.title = QLabel("展开")
+        self.title = QLabel(tr("stats.toggle_expand"))
         self.title.setObjectName("CostumeCharacter")
         self.title.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.title)
         self.mark = ChevronMark()
         layout.addWidget(self.mark, alignment=Qt.AlignHCenter)
-        self.caption = QLabel("显示全部")
+        self.caption = QLabel(tr("stats.toggle_show_all"))
         self.caption.setObjectName("CostumeName")
         self.caption.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.caption)
@@ -289,13 +290,13 @@ class HitsToggleCard(CostumeCardFrame):
         self.mark.down = not expanded
         self.mark.update()
         if expanded:
-            self.title.setText("收起")
-            self.caption.setText("收起列表")
-            self.setToolTip("收起")
+            self.title.setText(tr("stats.toggle_collapse"))
+            self.caption.setText(tr("stats.toggle_collapse_list"))
+            self.setToolTip(tr("stats.toggle_collapse"))
         else:
-            self.title.setText("展开")
-            self.caption.setText("显示全部")
-            self.setToolTip("展开")
+            self.title.setText(tr("stats.toggle_expand"))
+            self.caption.setText(tr("stats.toggle_show_all"))
+            self.setToolTip(tr("stats.toggle_expand"))
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.LeftButton:
@@ -393,9 +394,9 @@ class StatsPage(QWidget):
         self.summary = QLabel()
         self.summary.setObjectName("StatsCycles")
         hist_box.addWidget(self.summary)
-        hist_caption = QLabel("其中一轮出 X 个 5 星的轮数分别为：")
-        hist_caption.setObjectName("StatsHist")
-        hist_box.addWidget(hist_caption)
+        self._hist_caption = QLabel(tr("stats.hist_caption"))
+        self._hist_caption.setObjectName("StatsHist")
+        hist_box.addWidget(self._hist_caption)
         self.hist_table = QTableWidget(3, 0)
         self.hist_table.horizontalHeader().setVisible(False)
         self.hist_table.verticalHeader().setVisible(False)
@@ -415,9 +416,9 @@ class StatsPage(QWidget):
         chart_card = QFrame()
         chart_card.setObjectName("Card")
         chart_box = QVBoxLayout(chart_card)
-        chart_title = QLabel("概率统计（单轮抽出X个5星服装的概率）")
-        chart_title.setObjectName("Heading")
-        chart_box.addWidget(chart_title)
+        self._chart_title = QLabel(tr("stats.chart_title"))
+        self._chart_title.setObjectName("Heading")
+        chart_box.addWidget(self._chart_title)
         self.chart = ProbabilityChart()
         chart_box.addWidget(self.chart, stretch=1)
         layout.addWidget(chart_card, stretch=3)
@@ -425,9 +426,9 @@ class StatsPage(QWidget):
         hits_card = QFrame()
         hits_card.setObjectName("Card")
         hits_box = QVBoxLayout(hits_card)
-        hits_title = QLabel("各5星服装出现次数")
-        hits_title.setObjectName("Heading")
-        hits_box.addWidget(hits_title)
+        self._hits_title = QLabel(tr("stats.hits_title"))
+        self._hits_title.setObjectName("Heading")
+        hits_box.addWidget(self._hits_title)
         self.hits_panel = HitsPanel()
         hits_box.addWidget(self.hits_panel)
         layout.addWidget(hits_card)
@@ -445,8 +446,14 @@ class StatsPage(QWidget):
             item.setFont(font)
         return item
 
+    def retranslate_ui(self) -> None:
+        self._hist_caption.setText(tr("stats.hist_caption"))
+        self._chart_title.setText(tr("stats.chart_title"))
+        self._hits_title.setText(tr("stats.hits_title"))
+        self.refresh()
+
     def reset(self) -> None:
-        if not ask_confirm(self, "重置统计", "确定从零开始统计？当前记录会被清空。", danger=True):
+        if not ask_confirm(self, tr("stats.reset_title"), tr("stats.reset_msg"), danger=True):
             return
         reset_stats()
         self.refresh()
@@ -455,8 +462,8 @@ class StatsPage(QWidget):
         stats = load_stats()
         cycles = int(stats.get("cycles") or 0)
         avg_sec = average_cycle_seconds(stats)
-        avg_text = f"{avg_sec:.2f} 秒/轮" if avg_sec is not None else "暂无"
-        self.summary.setText(f"循环抽取轮数：{cycles}    平均单轮耗时：{avg_text}")
+        avg_text = tr("stats.avg_unit", sec=avg_sec) if avg_sec is not None else tr("stats.avg_none")
+        self.summary.setText(tr("stats.summary", cycles=cycles, avg=avg_text))
         hist = five_star_histogram(stats)
         columns: list[tuple[str, str]] = []
         highest = max([1, 3, *hist.keys()], default=3)
@@ -466,9 +473,9 @@ class StatsPage(QWidget):
                 columns.append((str(count), str(times)))
         self.hist_table.setColumnCount(len(columns) + 1)
         self.hist_table.setRowCount(3)
-        self.hist_table.setItem(0, 0, self._hist_cell("X", heading=True))
-        self.hist_table.setItem(1, 0, self._hist_cell("轮数", heading=True))
-        self.hist_table.setItem(2, 0, self._hist_cell("占比", heading=True))
+        self.hist_table.setItem(0, 0, self._hist_cell(tr("stats.row_x"), heading=True))
+        self.hist_table.setItem(1, 0, self._hist_cell(tr("stats.row_cycles"), heading=True))
+        self.hist_table.setItem(2, 0, self._hist_cell(tr("stats.row_share"), heading=True))
         for index, (label, value) in enumerate(columns, start=1):
             times = int(value)
             share = (100.0 * times / cycles) if cycles else 0.0

@@ -32,6 +32,7 @@ from .config import (
     save_config,
 )
 from .dialogs import ask_confirm
+from .i18n import tr
 from .spin_box import NumberEdit
 
 _BG = QColor("#16181d")
@@ -54,27 +55,27 @@ _ARROW = QColor("#c5ccd6")
 _BOX_W = 240
 _BOX_H = 68
 _NODES = (
-    ("start", "开始\n（已在结果页）", 344, 114),
-    ("proc", "截图并定位\n十连位置", 344, 314),
-    ("dia", "已定位到\n十连位置？", 344, 414),
-    ("dia", "是否是刚开始？\n（未点过跳过）", 648, 414),
+    ("start", "flow.node_start", 344, 114),
+    ("proc", "flow.node_capture", 344, 314),
+    ("dia", "flow.node_located", 344, 414),
+    ("dia", "flow.node_is_start", 648, 414),
     ("dia", "", 648, 514),
     ("proc", "", 648, 614),
     ("dia", "", 952, 414),
     ("proc", "", 952, 614),
     ("proc", "", 952, 714),
-    ("proc", "识别抽取结果", 344, 852),
-    ("dia", "已识别到本轮\n所有抽取结果？", 344, 952),
+    ("proc", "flow.node_identify", 344, 852),
+    ("dia", "flow.node_all_identified", 344, 952),
     ("dia", "", 648, 952),
     ("proc", "", 648, 1052),
-    ("dia", "是否开启了\n采集模式？", 952, 952),
-    ("proc", "记录抽取结果\n并更新统计信息", 344, 1152),
-    ("dia", "已达成终止条件？", 344, 1252),
-    ("stop", "停止", 1256, 1252),
+    ("dia", "flow.node_collect_mode", 952, 952),
+    ("proc", "flow.node_record", 344, 1152),
+    ("dia", "flow.node_should_stop", 344, 1252),
+    ("stop", "flow.node_stop", 1256, 1252),
     ("proc", "", 344, 1352),
-    ("proc", "聚焦窗口", 344, 1452),
+    ("proc", "flow.node_focus", 344, 1452),
     ("proc", "", 344, 1552),
-    ("proc", "点击「再抽一次」1次", 344, 1652),
+    ("proc", "flow.node_reroll", 344, 1652),
     ("proc", "", 344, 1752),
     ("proc", "", 344, 1852),
     ("proc", "", 344, 1952),
@@ -89,7 +90,8 @@ _RETURN_Y = 784
 
 
 def _node(index: int) -> tuple[str, str, float, float, float, float]:
-    kind, text, cx, cy = _NODES[index]
+    kind, text_key, cx, cy = _NODES[index]
+    text = tr(text_key) if text_key else ""
     return kind, text, cx, cy, _BOX_W, _BOX_H
 
 
@@ -131,19 +133,19 @@ class CycleFlowChart(QWidget):
         ceiling = ACTION_INTERVAL_CEILING_MS
         floor = ACTION_INTERVAL_FLOOR_MS
         self._place(self._window_resize_box(), 26)
-        self._place(self._count_row("已重试", "locate_retry_max", 1, 20, "次？"), 4)
-        self._place(self._ms_row("等待", "locate_retry_ms", ceiling), 5)
-        self._place(self._count_row("已重试", "skip_hunt_max", 1, 20, "次？"), 6)
-        self._place(self._burst_box("跳过", "extra_skip_clicks", "extra_skip_delay_min_ms", "extra_skip_delay_max_ms", 0), 7)
-        self._place(self._ms_row("等待", "extra_skip_after_ms", ceiling), 8)
-        self._place(self._count_row("已重试", "identify_retry_max", 1, 20, "次？"), 11)
-        self._place(self._ms_row("等待", "identify_retry_ms", ceiling), 12)
-        self._place(self._range_row("等待", "focus_delay_min_ms", "focus_delay_max_ms", 0, ceiling), 17)
-        self._place(self._range_row("等待", "reroll_delay_min_ms", "reroll_delay_max_ms", floor, ceiling), 19)
-        self._place(self._range_row("等待", "confirm_delay_min_ms", "confirm_delay_max_ms", floor, ceiling), 21)
+        self._place(self._count_row(tr("flow.retry_prefix"), "locate_retry_max", 1, 20, tr("flow.retry_suffix")), 4)
+        self._place(self._ms_row(tr("flow.wait_prefix"), "locate_retry_ms", ceiling), 5)
+        self._place(self._count_row(tr("flow.retry_prefix"), "skip_hunt_max", 1, 20, tr("flow.retry_suffix")), 6)
+        self._place(self._burst_box(tr("flow.skip_label"), "extra_skip_clicks", "extra_skip_delay_min_ms", "extra_skip_delay_max_ms", 0), 7)
+        self._place(self._ms_row(tr("flow.wait_prefix"), "extra_skip_after_ms", ceiling), 8)
+        self._place(self._count_row(tr("flow.retry_prefix"), "identify_retry_max", 1, 20, tr("flow.retry_suffix")), 11)
+        self._place(self._ms_row(tr("flow.wait_prefix"), "identify_retry_ms", ceiling), 12)
+        self._place(self._range_row(tr("flow.wait_prefix"), "focus_delay_min_ms", "focus_delay_max_ms", 0, ceiling), 17)
+        self._place(self._range_row(tr("flow.wait_prefix"), "reroll_delay_min_ms", "reroll_delay_max_ms", floor, ceiling), 19)
+        self._place(self._range_row(tr("flow.wait_prefix"), "confirm_delay_min_ms", "confirm_delay_max_ms", floor, ceiling), 21)
         self._place(
             self._burst_box(
-                "确认",
+                tr("flow.confirm_label"),
                 "confirm_burst_count",
                 "confirm_burst_interval_min_ms",
                 "confirm_burst_interval_max_ms",
@@ -151,10 +153,10 @@ class CycleFlowChart(QWidget):
             ),
             22,
         )
-        self._place(self._range_row("等待", "skip_delay_min_ms", "skip_delay_max_ms", floor, ceiling), 23)
+        self._place(self._range_row(tr("flow.wait_prefix"), "skip_delay_min_ms", "skip_delay_max_ms", floor, ceiling), 23)
         self._place(
             self._burst_box(
-                "跳过",
+                tr("flow.skip_label"),
                 "skip_burst_count",
                 "skip_burst_interval_min_ms",
                 "skip_burst_interval_max_ms",
@@ -162,7 +164,7 @@ class CycleFlowChart(QWidget):
             ),
             24,
         )
-        self._place(self._ms_row("等待", "after_skip_ms", ceiling), 25)
+        self._place(self._ms_row(tr("flow.wait_prefix"), "after_skip_ms", ceiling), 25)
 
     def _edit(self, key: str, low: int, high: int) -> NumberEdit:
         edit = NumberEdit(self)
@@ -244,8 +246,8 @@ class CycleFlowChart(QWidget):
         layout = QVBoxLayout(box)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
-        layout.addWidget(self._count_row(f"连续点击「{label}」", count_key, 1, 20, "次"))
-        layout.addWidget(self._range_row("每次间隔", min_key, max_key, floor, ACTION_INTERVAL_CEILING_MS))
+        layout.addWidget(self._count_row(tr("flow.burst_click", label=label), count_key, 1, 20, tr("flow.burst_suffix")))
+        layout.addWidget(self._range_row(tr("flow.burst_interval"), min_key, max_key, floor, ACTION_INTERVAL_CEILING_MS))
         return box
 
     def _window_resize_box(self) -> QWidget:
@@ -256,7 +258,7 @@ class CycleFlowChart(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
 
-        self._resize_check = QCheckBox("检查并设置窗口大小", box)
+        self._resize_check = QCheckBox(tr("flow.resize_check"), box)
         self._resize_check.setStyleSheet(
             "QCheckBox { color: #eceef2; background: transparent; font-size: 13px; font-weight: 600; }"
         )
@@ -269,7 +271,7 @@ class CycleFlowChart(QWidget):
         row_layout = QHBoxLayout(row)
         row_layout.setContentsMargins(0, 0, 0, 0)
         row_layout.setSpacing(4)
-        self._resize_width_label = self._ink_label("宽度", row)
+        self._resize_width_label = self._ink_label(tr("flow.resize_width"), row)
         self._resize_width_label.setStyleSheet(
             "color: #c5ccd6; background: transparent; font-size: 13px; font-weight: 600;"
         )
@@ -432,22 +434,24 @@ class CycleFlowChart(QWidget):
         def tag(x: float, y: float, text: str) -> None:
             painter.drawText(QRectF(x, y - 9, 36, 18), Qt.AlignLeft | Qt.AlignVCenter, text)
 
-        tag((right(2) + left(3)) / 2 - 10, n[2][3] - 14, "否")
-        tag(n[2][2] + 8, bottom(2) + 18, "是")
-        tag(n[3][2] + 8, bottom(3) + 18, "是")
-        tag((right(3) + left(6)) / 2 - 10, n[3][3] - 14, "否")
-        tag(right(4) + 8, n[4][3] - 14, "是")
-        tag(n[6][2] + 8, bottom(6) + 18, "否")
-        tag(n[4][2] + 8, bottom(4) + 18, "否")
-        tag(right(6) + 8, n[6][3] - 14, "是")
-        tag(n[10][2] + 8, bottom(10) + 18, "是")
-        tag(right(10) + 8, n[10][3] - 14, "否")
-        tag(right(11) + 8, n[11][3] - 14, "是")
-        tag(n[11][2] + 8, bottom(11) + 18, "否")
-        tag(n[13][2] + 8, bottom(13) + 18, "是")
-        tag(right(13) + 8, n[13][3] - 14, "否")
-        tag(right(15) + 8, n[15][3] - 14, "是")
-        tag(n[15][2] + 8, bottom(15) + 18, "否")
+        yes = tr("flow.edge_yes")
+        no = tr("flow.edge_no")
+        tag((right(2) + left(3)) / 2 - 10, n[2][3] - 14, no)
+        tag(n[2][2] + 8, bottom(2) + 18, yes)
+        tag(n[3][2] + 8, bottom(3) + 18, yes)
+        tag((right(3) + left(6)) / 2 - 10, n[3][3] - 14, no)
+        tag(right(4) + 8, n[4][3] - 14, yes)
+        tag(n[6][2] + 8, bottom(6) + 18, no)
+        tag(n[4][2] + 8, bottom(4) + 18, no)
+        tag(right(6) + 8, n[6][3] - 14, yes)
+        tag(n[10][2] + 8, bottom(10) + 18, yes)
+        tag(right(10) + 8, n[10][3] - 14, no)
+        tag(right(11) + 8, n[11][3] - 14, yes)
+        tag(n[11][2] + 8, bottom(11) + 18, no)
+        tag(n[13][2] + 8, bottom(13) + 18, yes)
+        tag(right(13) + 8, n[13][3] - 14, no)
+        tag(right(15) + 8, n[15][3] - 14, yes)
+        tag(n[15][2] + 8, bottom(15) + 18, no)
 
     def _arrow(
         self,
@@ -666,7 +670,7 @@ class FlowView(QGraphicsView):
 class FlowDialog(QDialog):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("参数设置")
+        self.setWindowTitle(tr("flow.title"))
         self.resize(1080, 760)
         self.setStyleSheet("QDialog#FlowDialog { background: #16181d; }")
         self.setObjectName("FlowDialog")
@@ -682,9 +686,9 @@ class FlowDialog(QDialog):
         bar.setContentsMargins(12, 12, 12, 12)
         bar.setSpacing(16)
         self._editing = False
-        self._reset_btn = self._danger_button("还原默认设置", self._reset_timing)
-        self._extreme_btn = self._danger_button("使用极限设置", self._apply_extreme_timing)
-        self._edit_btn = QPushButton("编辑")
+        self._reset_btn = self._danger_button(tr("flow.btn_defaults"), self._reset_timing)
+        self._extreme_btn = self._danger_button(tr("flow.btn_extreme"), self._apply_extreme_timing)
+        self._edit_btn = QPushButton(tr("flow.btn_edit"))
         self._edit_btn.setCursor(Qt.PointingHandCursor)
         self._edit_btn.setFixedSize(72, 32)
         self._edit_btn.clicked.connect(self._toggle_edit)
@@ -706,14 +710,14 @@ class FlowDialog(QDialog):
         self._show_save_button()
 
     def _show_save_button(self) -> None:
-        self._edit_btn.setText("保存")
+        self._edit_btn.setText(tr("flow.btn_save"))
         self._edit_btn.setStyleSheet(
             "QPushButton { background: #2ee6d6; color: #102022; border: 1px solid #2ee6d6;"
             " border-radius: 8px; padding: 4px 12px; min-height: 32px; max-height: 32px; font-weight: 700; }"
             "QPushButton:hover { background: #5ff0e3; border-color: #5ff0e3; }"
         )
     def _show_edit_button(self) -> None:
-        self._edit_btn.setText("编辑")
+        self._edit_btn.setText(tr("flow.btn_edit"))
         self._edit_btn.setStyleSheet(
             "QPushButton { background: #353a45; color: #eceef2; border: 1px solid #4d5362;"
             " border-radius: 8px; padding: 4px 12px; min-height: 32px; max-height: 32px; font-weight: 500; }"
@@ -730,7 +734,7 @@ class FlowDialog(QDialog):
         self._show_edit_button()
 
     def closeEvent(self, event) -> None:
-        if self._editing and not ask_confirm(self, "参数设置", "似乎没有保存参数设置，确认关闭窗口吗？"):
+        if self._editing and not ask_confirm(self, tr("flow.discard_title"), tr("flow.discard_msg")):
             event.ignore()
             return
         super().closeEvent(event)
@@ -762,10 +766,8 @@ class FlowDialog(QDialog):
     def _apply_extreme_timing(self) -> None:
         if not ask_confirm(
             self,
-            "使用极限设置",
-            "此操作将清空当前参数设置并应用极限参数。\n"
-            "在配置较低的电脑或网络环境下可能效果不佳，需自行微调。\n\n"
-            "确认继续吗？",
+            tr("flow.extreme_title"),
+            tr("flow.extreme_msg"),
             danger=True,
         ):
             return

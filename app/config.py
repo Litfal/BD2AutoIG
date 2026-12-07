@@ -19,6 +19,7 @@ def calc_16_9_height(width: int) -> int:
 
 
 _USER_DEFAULTS = {
+    "language": "",
     "window_title_keywords": ["BrownDust", "棕色尘埃"],
     "resize_window_enabled": True,
     "resize_window_width": DEFAULT_GAME_WINDOW_WIDTH,
@@ -196,6 +197,8 @@ def _normalize_user(data: dict) -> dict:
     data["identify_retry_max"] = clamp_count(data.get("identify_retry_max"), 1, 20, _USER_DEFAULTS["identify_retry_max"])
     data["skip_hunt_max"] = clamp_count(data.get("skip_hunt_max"), 1, 20, _USER_DEFAULTS["skip_hunt_max"])
     data["max_cycles"] = clamp_max_cycles(data.get("max_cycles", 30))
+    lang = str(data.get("language") or "").strip()
+    data["language"] = lang if lang in {"zh-CN", "zh-TW", "en"} else ""
     data["save_last_round"] = bool(data.get("save_last_round", False))
     data["stats_flush_interval"] = clamp_count(data.get("stats_flush_interval"), 0, 10000, 100)
     data["wanted_sort_by"] = data.get("wanted_sort_by") if data.get("wanted_sort_by") in {"default", "plus"} else "default"

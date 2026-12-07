@@ -17,10 +17,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .collection import ELEMENT_LABELS, ELEMENTS
+from .collection import ELEMENTS, element_label
 from .collection_page import CARD_ICON, PLUS_FILTERS, CostumeCardFrame, FixedIcon, FlowHost, FlowLayout
 from .dialogs import ask_confirm, show_alert
 from .config import load_config, save_config
+from .i18n import tr
 from .spin_box import NumberEdit
 from .icon_image import costume_pixmap
 from .wanted import (
@@ -101,7 +102,7 @@ class WantedCard(CostumeCardFrame):
         icon.setGeometry(0, 0, CARD_ICON, CARD_ICON)
         pixmap = costume_pixmap(costume.element, costume.id, costume.plus, size=CARD_ICON)
         if pixmap is None:
-            icon.setText("无图")
+            icon.setText(tr("common.no_image"))
         else:
             icon.setPixmap(pixmap)
         self.mask = QLabel(wrap)
@@ -153,7 +154,7 @@ class WantedCard(CostumeCardFrame):
 class WantedDialog(QDialog):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("预期结果设置")
+        self.setWindowTitle(tr("wanted.title"))
         self.resize(960, 680)
         self.cfg = load_config()
         self.mapping = load_wanted()
@@ -171,10 +172,10 @@ class WantedDialog(QDialog):
 
         layout = QVBoxLayout(self)
         tabs = QTabWidget()
-        tabs.addTab(self._build_expected_page(), "预期结果")
-        tabs.addTab(self._build_wanted_page(), "服装需求度")
+        tabs.addTab(self._build_expected_page(), tr("wanted.tab_expected"))
+        tabs.addTab(self._build_wanted_page(), tr("wanted.tab_costumes"))
         layout.addWidget(tabs)
-        legend = QLabel("⭐：非常想要    ⭕：可以接受    ❌：不想要")
+        legend = QLabel(tr("wanted.legend"))
         legend.setObjectName("Muted")
         layout.addWidget(legend)
         self.reload()
@@ -184,7 +185,7 @@ class WantedDialog(QDialog):
         box = QVBoxLayout(page)
         box.setContentsMargins(24, 24, 16, 16)
         box.setSpacing(0)
-        hint = QLabel("至少勾选并设置一种预期结果才能生效；同时勾选多项，满足任意一项即算作达成预期。")
+        hint = QLabel(tr("wanted.expected_hint"))
         hint.setObjectName("ExpectedHint")
         box.addWidget(hint)
         box.addSpacing(24)
@@ -196,29 +197,29 @@ class WantedDialog(QDialog):
         any_spin = self._spin("want_any_min", 0, 10, 6)
         inner.addWidget(self._formula_row(
             "want_any_enabled",
-            [self._formula_label("⭐+⭕+❌ ≥"), any_spin],
+            [self._formula_label(tr("wanted.rule_any")), any_spin],
             [any_spin],
-            "任意5星服装总数达到指定数量",
+            tr("wanted.rule_any_caption"),
         ))
         ok_spin = self._spin("want_ok_min", 0, 10, 4)
         inner.addWidget(self._formula_row(
             "want_ok_enabled",
-            [self._formula_label("⭐+⭕ ≥"), ok_spin],
+            [self._formula_label(tr("wanted.rule_ok")), ok_spin],
             [ok_spin],
-            "需要的5星服装总数达到指定数量",
+            tr("wanted.rule_ok_caption"),
         ))
         star_spin = self._spin("want_star_min", 0, 10, 1)
         star_ok_spin = self._spin("want_star_ok_min", 0, 10, 2)
         inner.addWidget(self._formula_row(
             "want_star_enabled",
             [
-                self._formula_label("⭐+⭕ ≥"),
+                self._formula_label(tr("wanted.rule_ok")),
                 star_ok_spin,
-                self._formula_label("&& ⭐ ≥"),
+                self._formula_label(tr("wanted.rule_star_and")),
                 star_spin,
             ],
             [star_spin, star_ok_spin],
-            "需要的5星服装数量以及其中非常想要的5星服装数量均达到指定数量",
+            tr("wanted.rule_star_caption"),
         ))
         box.addWidget(block, alignment=Qt.AlignLeft)
         box.addStretch()
@@ -230,22 +231,22 @@ class WantedDialog(QDialog):
         box.setContentsMargins(12, 12, 12, 12)
         box.setSpacing(8)
         toolbar = QHBoxLayout()
-        title = QLabel("只列出常驻 5 星。未设置时默认 ❌。")
+        title = QLabel(tr("wanted.costume_hint"))
         title.setObjectName("Muted")
         title.setWordWrap(True)
         toolbar.addWidget(title, stretch=1)
-        self.edit_btn = QPushButton("编辑")
+        self.edit_btn = QPushButton(tr("wanted.btn_edit"))
         self.edit_btn.setObjectName("Chip")
         self.edit_btn.clicked.connect(self._enter_edit)
-        self.single_btn = QPushButton("逐个编辑")
+        self.single_btn = QPushButton(tr("wanted.btn_edit_single"))
         self.single_btn.setObjectName("Chip")
         self.single_btn.setCheckable(True)
         self.single_btn.clicked.connect(lambda: self._set_edit_kind("single"))
-        self.batch_btn = QPushButton("批量编辑")
+        self.batch_btn = QPushButton(tr("wanted.btn_edit_batch"))
         self.batch_btn.setObjectName("Chip")
         self.batch_btn.setCheckable(True)
         self.batch_btn.clicked.connect(lambda: self._set_edit_kind("batch"))
-        self.done_btn = QPushButton("保存")
+        self.done_btn = QPushButton(tr("wanted.btn_save_edit"))
         self.done_btn.setObjectName("Chip")
         self.done_btn.clicked.connect(self._save_edits)
         toolbar.addWidget(self.edit_btn)
@@ -257,23 +258,23 @@ class WantedDialog(QDialog):
         filter_box = QVBoxLayout(self.filter_panel)
         filter_box.setContentsMargins(0, 0, 0, 0)
         filter_box.setSpacing(8)
-        filter_box.addLayout(self._filter_row("属性", self._element_filters()))
-        filter_box.addLayout(self._filter_row("加值", self._plus_filters()))
+        filter_box.addLayout(self._filter_row(tr("wanted.filter_element"), self._element_filters()))
+        filter_box.addLayout(self._filter_row(tr("wanted.filter_plus"), self._plus_filters()))
         box.addWidget(self.filter_panel)
-        box.addLayout(self._filter_row("排序", self._sort_controls()))
+        box.addLayout(self._filter_row(tr("wanted.sort_label"), self._sort_controls()))
         self.batch_bar = QWidget()
         batch_row = QHBoxLayout(self.batch_bar)
         batch_row.setContentsMargins(0, 0, 0, 0)
         batch_row.setSpacing(8)
-        self.select_all_btn = QPushButton("全选")
+        self.select_all_btn = QPushButton(tr("wanted.btn_select_all"))
         self.select_all_btn.setObjectName("Chip")
         self.select_all_btn.clicked.connect(self._select_visible)
         batch_row.addWidget(self.select_all_btn)
-        self.clear_all_btn = QPushButton("取消全选")
+        self.clear_all_btn = QPushButton(tr("wanted.btn_deselect_all"))
         self.clear_all_btn.setObjectName("Chip")
         self.clear_all_btn.clicked.connect(self._deselect_visible)
         batch_row.addWidget(self.clear_all_btn)
-        self.batch_count = QLabel("已选 0")
+        self.batch_count = QLabel(tr("wanted.selected_count", n=0))
         self.batch_count.setObjectName("Muted")
         batch_row.addWidget(self.batch_count)
         batch_row.addStretch()
@@ -311,8 +312,8 @@ class WantedDialog(QDialog):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
         self.element_buttons: dict[str, QPushButton] = {}
-        for key, label in (("all", "全部"),) + tuple(
-            (element, ELEMENT_LABELS[element]) for element in ELEMENTS
+        for key, label in (("all", tr("common.all")),) + tuple(
+            (element, element_label(element)) for element in ELEMENTS
         ):
             button = self._chip(label)
             button.clicked.connect(lambda _checked=False, value=key: self._set_element(value))
@@ -327,7 +328,8 @@ class WantedDialog(QDialog):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
         self.plus_buttons: dict[str, QPushButton] = {}
-        for key, label in WANTED_PLUS_FILTERS:
+        plus_items = (("all", tr("common.all")), ("none", "X")) + tuple((str(n), f"+{n}") for n in range(6)) + (("lt5", tr("wanted.plus_lt5")),)
+        for key, label in plus_items:
             button = self._chip(label)
             button.setMinimumWidth(40)
             button.clicked.connect(lambda _checked=False, value=key: self._set_plus_filter(value))
@@ -342,7 +344,8 @@ class WantedDialog(QDialog):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
         self.sort_buttons: dict[str, QPushButton] = {}
-        for key, label in SORT_OPTIONS:
+        sort_options = (("default", tr("wanted.sort_default")), ("plus", tr("wanted.sort_plus")))
+        for key, label in sort_options:
             button = self._chip(label)
             button.clicked.connect(lambda _checked=False, value=key: self._set_sort_by(value))
             self.sort_buttons[key] = button
@@ -361,7 +364,7 @@ class WantedDialog(QDialog):
     def _sync_sort_dir_btn(self) -> None:
         self.sort_dir_btn.setIcon(_sort_dir_icon(self.sort_asc))
         self.sort_dir_btn.setToolTip(
-            "当前：正序（点击切换反序）" if self.sort_asc else "当前：反序（点击切换正序）"
+            tr("wanted.sort_asc_tip") if self.sort_asc else tr("wanted.sort_desc_tip")
         )
 
     def _set_sort_by(self, value: str) -> None:
@@ -517,7 +520,7 @@ class WantedDialog(QDialog):
 
     def _preview_batch(self, status: str) -> None:
         if not self.selected_keys:
-            show_alert(self, "无法应用", "请先选择要修改的服装")
+            show_alert(self, tr("wanted.no_selection_title"), tr("wanted.no_selection_msg"))
             return
         for key in self.selected_keys:
             self.pending[key] = status
@@ -529,7 +532,7 @@ class WantedDialog(QDialog):
                 card.set_status(status)
 
     def _refresh_batch_count(self) -> None:
-        self.batch_count.setText(f"已选 {len(self.selected_keys)}")
+        self.batch_count.setText(tr("wanted.selected_count", n=len(self.selected_keys)))
 
     def _sync_card_selection(self) -> None:
         root = self.scroll.widget()
@@ -628,8 +631,8 @@ class WantedDialog(QDialog):
             return True
         return ask_confirm(
             self,
-            "预期结果设置",
-            "似乎没有保存服装需求度设置，确认关闭窗口吗？",
+            tr("wanted.discard_title"),
+            tr("wanted.discard_msg"),
         )
 
     def reject(self) -> None:

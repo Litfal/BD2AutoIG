@@ -26,6 +26,7 @@ from .game_window import (
     in_forbidden_zone,
     is_stop_hotkey_down,
 )
+from .i18n import tr
 from .recognize import format_hits, unknown_slots
 from .samples import SampleLibrary, save_last_round
 from .slots import crop_slots, resolve_slot_rects
@@ -80,7 +81,7 @@ class RerollWorker(QObject):
 
         self._stop_event = threading.Event()
         self._stop_lock = threading.Lock()
-        self._stop_reason = "已停止。"
+        self._stop_reason = tr("worker.stopped")
         self._thread: threading.Thread | None = None
 
         self._collect_round = 0
@@ -98,10 +99,10 @@ class RerollWorker(QObject):
         self._thread = threading.Thread(target=self._run, name="BD2RerollWorker", daemon=True)
         self._thread.start()
 
-    def request_stop(self, reason: str = "已停止。") -> None:
+    def request_stop(self, reason: str | None = None) -> None:
         with self._stop_lock:
             if not self._stop_event.is_set():
-                self._stop_reason = reason
+                self._stop_reason = reason if reason is not None else tr("worker.stopped")
                 self._stop_event.set()
 
     def join(self, timeout: float = 2.0) -> None:
@@ -114,7 +115,7 @@ class RerollWorker(QObject):
         if self._use_hotkey_fallback:
             down = is_stop_hotkey_down()
             if down and not self._hotkey_was_down:
-                self.request_stop("已按 F8 急停。")
+                self.request_stop(tr("worker.hotkey_stopped"))
                 raise _CancelledError()
             self._hotkey_was_down = down
 
@@ -142,13 +143,13 @@ class RerollWorker(QObject):
     def _unlabeled_note(self) -> str:
         if self._session_unlabeled <= 0:
             return ""
-        return f"本次有 {self._session_unlabeled} 件未标注服装已存到 data/samples/raw/。"
+        return tr("worker.unlabeled_note", n=self._session_unlabeled)
 
     def _emit_finish(self, reason: str) -> None:
         note = self._unlabeled_note()
         if reason:
             self.logged.emit(reason)
-        if note and (not reason or "未标注" not in reason):
+        if note and note not in reason:
             self.logged.emit(note)
         self.finished.emit(reason)
 
@@ -161,7 +162,7 @@ class RerollWorker(QObject):
                 if shot is None:
                     shot = self._capture_game()
                     if shot is None:
-                        self._emit_finish("已中断：找不到游戏窗口或截图失败。")
+                        self._emit_finish(tr("worker.capture_failed"))
                         return
                 should_continue = self._evaluate_page(shot, after_reroll=after_reroll)
                 if not should_continue:
@@ -172,7 +173,7 @@ class RerollWorker(QObject):
         except _CancelledError:
             self._emit_finish(self._stop_reason)
         except Exception as exc:
-            self._emit_finish(f"点击中断：{exc}")
+            self._emit_finish(tr("worker.click_error", exc=exc))
 
     def _capture_game(self) -> QImage | None:
         self._check_cancel()
@@ -200,7 +201,11 @@ class RerollWorker(QObject):
         star, accept, reject = count_wanted(costume_ids, self._catalog, self._wanted, self._progress)
         self.logged.emit(format_hits(costume_ids, self._catalog))
         self.logged.emit(
-            f"本轮抽中 {star + accept + reject} 个5星服装，其中 {format_wanted_counts(star, accept, reject)}"
+            tr(
+                "worker.round_hits",
+                total=star + accept + reject,
+                counts=format_wanted_counts(star, accept, reject),
+            )
         )
         return source, crops, costume_ids
 
@@ -217,22 +222,24 @@ class RerollWorker(QObject):
                 if after_reroll:
                     limit = self._cfg_int("skip_hunt_max")
                     if skip_hunt_tries >= limit:
-                        self._emit_finish(f"点了 {limit} 次跳过仍未看到十连结果，已停止重抽。")
+                        self._emit_finish(tr("worker.skip_hunt_fail_log", limit=limit))
                         self.alert_requested.emit(
-                            "未回到结果页",
-                            f"已在「跳过」处点了 {limit} 次，画面上仍找不到十连。已停止重抽。\n请确认动画是否卡住，或停在抽取结果页后再试。",
+                            tr("worker.skip_hunt_fail_title"),
+                            tr("worker.skip_hunt_fail_msg", limit=limit),
                             "error",
                         )
                         return False
                     skip_hunt_tries += 1
                     clicks = self._cfg_int("extra_skip_clicks")
-                    self.logged.emit(f"还没看到十连，再点 {clicks} 次跳过（{skip_hunt_tries}/{limit}）。")
+                    self.logged.emit(
+                        tr("worker.skip_hunt_retry", clicks=clicks, tries=skip_hunt_tries, limit=limit)
+                    )
                     self._run_steps(extra_skip_steps(self._cfg))
-                    self.logged.emit("已再点跳过。")
+                    self.logged.emit(tr("worker.extra_skip_done"))
                     self._wait_ms(self._cfg_int("extra_skip_after_ms"))
                     next_shot = self._capture_game()
                     if next_shot is None:
-                        self._emit_finish("已中断：找不到游戏窗口。")
+                        self._emit_finish(tr("worker.window_lost"))
                         return False
                     current_shot = next_shot
                     continue
@@ -240,19 +247,19 @@ class RerollWorker(QObject):
                 if settle_tries < self._cfg_int("locate_retry_max"):
                     settle_tries += 1
                     wait = self._cfg_int("locate_retry_ms")
-                    self.logged.emit(f"结果页还没稳定，{wait}ms 后再识别。")
+                    self.logged.emit(tr("worker.locate_retry", wait=wait))
                     self._wait_ms(wait)
                     next_shot = self._capture_game()
                     if next_shot is None:
-                        self._emit_finish("已中断：找不到游戏窗口。")
+                        self._emit_finish(tr("worker.window_lost"))
                         return False
                     current_shot = next_shot
                     continue
 
-                self._emit_finish("格子未稳定套住十连，已停止重抽。请停在结果页后重试。")
+                self._emit_finish(tr("worker.locate_fail_log"))
                 self.alert_requested.emit(
-                    "无法识别",
-                    "格子未稳定套住十连，已停止重抽。请确认停在抽取结果页后再试。",
+                    tr("worker.locate_fail_title"),
+                    tr("worker.locate_fail_msg"),
                     "error",
                 )
                 return False
@@ -261,13 +268,15 @@ class RerollWorker(QObject):
             identify_max = self._cfg_int("identify_retry_max")
             if unknown and unknown_tries < identify_max:
                 unknown_tries += 1
-                slots_text = "、".join(str(item) for item in unknown)
+                slots_text = tr("common.comma").join(str(item) for item in unknown)
                 wait = self._cfg_int("identify_retry_ms")
-                self.logged.emit(f"格子 {slots_text} 未识别，{wait}ms 后重试（{unknown_tries}/{identify_max}）。")
+                self.logged.emit(
+                    tr("worker.identify_retry", slots=slots_text, wait=wait, tries=unknown_tries, max=identify_max)
+                )
                 self._wait_ms(wait)
                 next_shot = self._capture_game()
                 if next_shot is None:
-                    self._emit_finish("已中断：找不到游戏窗口。")
+                    self._emit_finish(tr("worker.window_lost"))
                     return False
                 current_shot = next_shot
                 continue
@@ -283,20 +292,20 @@ class RerollWorker(QObject):
         if unknown:
             added = self._ingest_unknowns(current_shot, crops, unknown)
             self._session_unlabeled += added
-            slots_text = "、".join(str(item) for item in unknown)
+            slots_text = tr("common.comma").join(str(item) for item in unknown)
             if not self._collect_on:
-                self._emit_finish(f"格子 {slots_text} 未能识别，已停止重抽。")
+                self._emit_finish(tr("worker.unidentified_stop", slots=slots_text))
                 if added:
-                    detail = "未识别卡面已存到 data/samples/raw/，请补上服装 id 后再继续。"
+                    detail = tr("worker.unidentified_detail_added")
                 else:
-                    detail = "这些卡面与尚未标注的样本相似，请先补标注后再继续。"
+                    detail = tr("worker.unidentified_detail_dup")
                 self.alert_requested.emit(
-                    "有服装未能识别",
-                    f"格子 {slots_text} 未能对照已有样本识别，已停止重抽。\n{detail}",
+                    tr("worker.unidentified_title"),
+                    tr("worker.unidentified_msg", slots=slots_text, detail=detail),
                     "error",
                 )
                 return False
-            self.logged.emit(f"采集模式：格子 {slots_text} 未识别已保存，本轮继续。")
+            self.logged.emit(tr("worker.collect_continue", slots=slots_text))
 
         star, accept, reject = count_wanted(
             costume_ids,
@@ -305,13 +314,13 @@ class RerollWorker(QObject):
             self._progress,
         )
         counts = format_wanted_counts(star, accept, reject)
-        elapsed_note = f"（耗时 {elapsed_sec:.2f}s）" if elapsed_sec is not None else ""
+        elapsed_note = tr("worker.elapsed", sec=elapsed_sec) if elapsed_sec is not None else ""
         if self._stop_on_expected and meets_expected(star, accept, reject, self._cfg):
-            self._emit_finish(f"本轮 {counts}{elapsed_note}，已符合预期。请手动点金色「确定结果」。")
+            self._emit_finish(tr("worker.expected_met_log", counts=counts, elapsed=elapsed_note))
             extra = self._unlabeled_note()
             self.alert_requested.emit(
-                "已达到条件",
-                f"本轮 {counts}，已符合预期。\n请手动点金色「确定结果」。本助手不会代点。"
+                tr("worker.expected_met_title"),
+                tr("worker.expected_met_msg", counts=counts)
                 + (f"\n{extra}" if extra else ""),
                 "success",
             )
@@ -319,15 +328,15 @@ class RerollWorker(QObject):
 
         if after_reroll and self._stop_on_cycles and self._collect_remaining <= 0:
             note = self._unlabeled_note()
-            self._emit_finish("已跑完设定循环次数。不会点击「确定结果」。")
+            self._emit_finish(tr("worker.cycles_done_log"))
             if note:
-                self.alert_requested.emit("循环结束", note, "error")
+                self.alert_requested.emit(tr("worker.cycles_done_title"), note, "error")
             return False
 
         if self._stop_on_expected:
-            self.logged.emit(f"本轮 {counts}{elapsed_note}，未达标，继续重抽。")
+            self.logged.emit(tr("worker.continue_not_met", counts=counts, elapsed=elapsed_note))
         else:
-            self.logged.emit(f"本轮 {counts}{elapsed_note}，继续重抽。")
+            self.logged.emit(tr("worker.continue_plain", counts=counts, elapsed=elapsed_note))
         return True
 
     def _ingest_unknowns(self, shot: QImage, crops: list[QImage], slots: list[int]) -> int:
@@ -342,24 +351,24 @@ class RerollWorker(QObject):
         self.sample_count_changed.emit()
         parts = []
         if added:
-            parts.append(f"已新存 {added} 张到 data/samples/raw/，请补 labels.json")
+            parts.append(tr("worker.ingest_added", added=added))
         if archived:
-            parts.append(f"另有 {archived} 张与已有样本过近，未重复保存")
+            parts.append(tr("worker.ingest_archived", archived=archived))
         if parts:
-            self.logged.emit("；".join(parts) + "。")
+            self.logged.emit(tr("worker.ingest_sep").join(parts) + tr("worker.ingest_period"))
         else:
-            self.logged.emit("未识别卡面未能保存，请确认格子套准后再试。")
+            self.logged.emit(tr("worker.ingest_none"))
         return added
 
     def _start_reroll(self) -> None:
         self._check_cancel()
         if self._stop_on_cycles:
-            self.logged.emit(f"还剩 {self._collect_remaining} 轮重抽。不会点「确定结果」。")
+            self.logged.emit(tr("worker.remaining_cycles", n=self._collect_remaining))
         else:
-            self.logged.emit("继续重抽。不会点「确定结果」。")
+            self.logged.emit(tr("worker.continue_reroll"))
         self._round_started_at = time.monotonic()
         self._run_steps(main_steps(self._cfg))
-        self.logged.emit("一轮点击完成，请确认已回到抽取结果页。")
+        self.logged.emit(tr("worker.cycle_done"))
         self._cfg = {**load_calibration(), **load_config()}
         self._collect_remaining -= 1
         self._wait_ms(self._cfg_int("after_skip_ms"))
@@ -377,17 +386,17 @@ class RerollWorker(QObject):
         self._check_cancel()
         if name == "focus":
             if not focus_window(self._hwnd):
-                raise RuntimeError("无法聚焦游戏窗口")
-            self.logged.emit("已聚焦游戏窗口，开始一轮重抽。不会点击「确定结果」。")
+                raise RuntimeError(tr("worker.focus_failed"))
+            self.logged.emit(tr("worker.focused"))
             return
         if name == "reroll":
-            self._click("click_reroll", "再抽一次")
+            self._click("click_reroll", tr("worker.step_reroll"))
             return
         if name == "confirm":
-            self._click("click_dialog_confirm", "提示框「确认」")
+            self._click("click_dialog_confirm", tr("worker.step_confirm"))
             return
         if name == "skip":
-            self._click("click_skip", "跳过")
+            self._click("click_skip", tr("worker.step_skip"))
             return
 
     def _click(self, key: str, label: str) -> None:
@@ -411,7 +420,7 @@ class RerollWorker(QObject):
                 if not in_forbidden_zone(nx, ny):
                     break
             else:
-                raise RuntimeError("目标落在「确定结果」区域，已取消点击")
+                raise RuntimeError(tr("worker.forbidden_zone"))
             self._held_point = (key, nx, ny)
         click_client(self._hwnd, nx, ny)
-        self.logged.emit(f"已点击「{label}」。")
+        self.logged.emit(tr("worker.clicked", label=label))

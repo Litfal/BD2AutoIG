@@ -73,7 +73,9 @@ from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import QApplication
 
 from app import VERSION
+from app.config import load_config
 from app.dialogs import ask_sync_conflict
+from app.i18n import init_language
 from app.paths import LOGO_PATH, ensure_runtime_files
 from app.ui import MainWindow, apply_dark_theme
 from app.user_sync import apply_conflict_choice
@@ -97,6 +99,7 @@ def main() -> None:
 
 def _run() -> None:
     conflicts = ensure_runtime_files()
+    init_language(load_config())
     if sys.platform == "win32":
         import ctypes
 
