@@ -99,15 +99,25 @@ def apply_labels(index: dict) -> int:
     return changed
 
 
+def _has_complete_features(record: dict) -> bool:
+    return (
+        record.get("algo") == ALGO
+        and bool(record.get("hash"))
+        and bool(record.get("edge"))
+        and bool(record.get("hist"))
+        and bool(record.get("hue"))
+    )
+
+
 def sync_labeled_samples(index: dict | None = None) -> int:
-    """补上 raw 里已标注但索引没有的图，并丢掉指向不存在文件的记录。"""
+    """补上 raw 里已标注但索引没有的图，并丢掉既无文件又缺特征的记录。"""
     data = index if index is not None else load_index()
     records = [item for item in data.get("samples") or [] if isinstance(item, dict)]
     kept: list[dict] = []
     dropped = 0
     for record in records:
         relative = str(record.get("file") or "").replace("\\", "/")
-        if relative and (SAMPLES_DIR / relative).exists():
+        if (relative and (SAMPLES_DIR / relative).exists()) or _has_complete_features(record):
             kept.append(record)
         else:
             dropped += 1
@@ -521,14 +531,7 @@ def compact_index(index: dict) -> int:
     records = [item for item in index.get("samples") or [] if isinstance(item, dict)]
     if not records:
         return 0
-    if all(
-        item.get("algo") == ALGO
-        and item.get("hash")
-        and item.get("edge")
-        and item.get("hist")
-        and item.get("hue")
-        for item in records
-    ):
+    if all(_has_complete_features(item) for item in records):
         return 0
 
     entries: list[dict] = []

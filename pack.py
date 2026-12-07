@@ -59,6 +59,12 @@ def _should_skip(path: Path, root: Path) -> bool:
     if path.parent.name == "raw" and path.name.startswith("20") and path.suffix.lower() == ".png":
         return True
     if (
+        len(relative.parts) >= 2
+        and relative.parts[0] == "samples"
+        and relative.parts[1] == "raw"
+    ):
+        return True
+    if (
         len(relative.parts) >= 3
         and relative.parts[0] == "avatars"
         and relative.parts[2] in {"+0", "+1", "+2", "+3", "+4", "+5"}
@@ -92,10 +98,7 @@ _PYSIDE_KEEP_FILES = {
 }
 _PYSIDE_KEEP_PLUGINS = {
     Path("plugins") / "platforms" / "qwindows.dll",
-    Path("plugins") / "imageformats" / "qgif.dll",
     Path("plugins") / "imageformats" / "qico.dll",
-    Path("plugins") / "imageformats" / "qjpeg.dll",
-    Path("plugins") / "styles" / "qmodernwindowsstyle.dll",
 }
 _PYSIDE_KEEP_SUFFIXES = {".py"}
 _PYSIDE_KEEP_DLL_PREFIXES = (
